@@ -7,7 +7,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tune": "node scripts/tune.ts"
   },
   "dependencies": {
     "@iturufu/engine": "workspace:*"
