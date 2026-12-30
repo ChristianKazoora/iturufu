@@ -1,6 +1,6 @@
 # Can Cloudflare run the strongest CPU player?
 
-**Yes. Ranked can use all ten levels, as long as the bot runs inside a Durable Object.**
+**Yes in practice: all ten levels ran on the Free plan inside a Durable Object. But Cloudflare's documented Free limit is unclear and may be 10 ms, which level 10 exceeds. Test again before building ranked.**
 
 Measured on 2026-12-30 with a temporary Worker, `iturufu-probe`, now deleted. The account is on the Workers Free plan.
 
@@ -29,7 +29,9 @@ One opening move, timed by Cloudflare (`cpuTime` in `wrangler tail`, whole milli
 ## The limit
 
 - [Workers](https://developers.cloudflare.com/workers/platform/limits/): 10 ms per HTTP request on Free.
-- [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/limits/): 30 seconds per request by default. The page does not say whether Free differs.
+- [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/limits/): the page says two things that do not fit together for Free:
+  - The default is 30 seconds per request, with no plan named.
+  - Durable Objects "have the same per invocation CPU limits as any Workers do", with a link to the Workers table, where Free is 10 ms.
 
 So we tested it. Single Durable Object calls that made many level 10 moves all succeeded on the Free plan:
 
@@ -39,10 +41,18 @@ So we tested it. Single Durable Object calls that made many level 10 moves all s
 | 100 | 6 | 381-441 ms |
 | 400 | 3 | 1,486-1,613 ms |
 
-The 10 ms limit was therefore not applied to these calls. The rule was that the worst move must stay under half the limit; 18 ms is far below 15 seconds.
+The 10 ms limit was not applied to these calls. That shows what happened on one day, not what Cloudflare promises.
+
+Our rule is that the worst move must stay under half the limit:
+
+| If the limit is | Levels that pass |
+|---|---|
+| 30 seconds, as observed | All ten |
+| 10 ms, the strict reading for Free | 1-7. Level 8 peaked at 8 ms and level 10 at 14 ms or more; level 9 peaked at 4 ms, but it does more work than level 8, so do not count on it |
 
 ## What this means
 
 - Run the bot in the Room Durable Object, never in the Hono Worker in front of it. There, level 10 would break the 10 ms limit.
-- None of the spec's remedies for a slow bot are needed.
-- Measure again if the top level gets deeper, or if Cloudflare changes its Free limits.
+- Repeat this test before building ranked, and whenever the top level gets slower.
+- If the 10 ms limit is ever enforced: move to Workers Paid, split the search over several calls, or cap the ranked CPU level.
+- Solo play runs in the browser, so none of this affects it.
