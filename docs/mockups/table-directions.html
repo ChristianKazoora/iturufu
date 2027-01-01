@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iturufu table directions</title>
+<meta name="claude:search" content="Three live table designs for Iturufu, a two-player Rwandan card game, inspired by Imigongo raised-relief art. Switch between a painted diamond wall, a black clay spiral and ochre zigzag bands, move the light across the ridges, play a card and replay the trump reveal ripple.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Protest+Strike&display=swap">
+<style>
+:root{color-scheme:dark;--red:#a8321c;--white:#f4f4f0;--black:#17100d;--ochre:#d1912f;--bar:#17100d;--hot:#f4f4f0;--hotink:#17100d}
+[data-dir=wall]{--table:#8c2f1b}[data-dir=spiral]{--table:#1d1512;--hot:#d8472a;--hotink:#fff}[data-dir=bands]{--table:#d1912f;--hot:#d1912f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100svh;min-height:560px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bar);color:var(--white);font:500 16px/1.45 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,footer{padding:10px max(16px,calc(50vw - 620px));display:flex;gap:10px 28px;align-items:center;flex-wrap:wrap}
+h1{margin:0;font:400 30px/1 "Protest Strike",Impact,sans-serif}
+nav{display:flex;gap:4px;flex:1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid #6fc3ff;outline-offset:3px}
+nav button{min-height:44px;padding:0 14px;border-bottom:4px solid transparent;font-weight:700}
+nav button[aria-pressed=true]{border-color:var(--hot)}
+#reveal{min-height:44px;padding:0 18px;background:var(--hot);color:var(--hotink);font-weight:700}
+footer{gap:4px 28px}footer h2{margin:0;font:400 22px/1.1 "Protest Strike",Impact,sans-serif}
+footer p{margin:0;flex:1 1 380px;max-width:80ch}
+main{position:relative;overflow:hidden;background:var(--table);--cw:clamp(58px,min(18.5vw,13.5svh),122px);--ch:calc(var(--cw)*1.4);touch-action:pan-y}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.card{position:absolute;left:50%;top:50%;width:var(--cw);height:var(--ch);padding:0;margin:calc(var(--ch)/-2) 0 0 calc(var(--cw)/-2);transform:translate(calc(var(--x)*var(--cw)),var(--y,0px)) rotate(var(--r,0deg));filter:drop-shadow(0 2px 1px #0008) drop-shadow(0 9px 9px #0007)}
+.card svg{display:block;width:100%;height:100%}
+.hand{top:auto;bottom:18px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.hand:hover,.hand:focus-visible{--y:-16px}
+.hand.played{--y:var(--to);z-index:3}
+.opp{top:0;margin-top:calc(var(--ch)*-.42)}
+.tag{position:absolute;margin:0;padding:3px 10px;background:var(--black);color:var(--white);font-weight:700;white-space:nowrap}
+.tag b{font:400 20px/1 "Protest Strike",Impact,sans-serif}
+#cpu{top:12px;right:max(12px,calc(50% - 560px))}#you{bottom:18px;right:max(12px,calc(50% - 560px))}
+#left{left:50%;top:50%;transform:translate(calc(var(--cw)*-1.65 - 50%),calc(var(--ch)*.5 + 12px))}
+#call{left:50%;top:50%;transform:translate(-50%,calc(var(--ch)*-.5 - 100% - 14px));padding:8px 18px;background:var(--red);font:400 clamp(26px,5vw,42px)/1 "Protest Strike",Impact,sans-serif;opacity:0;z-index:4}
+@media(max-width:700px){header,footer{padding:8px 16px}nav{order:3;flex-basis:100%;justify-content:space-between}#reveal{margin-left:auto}footer p{font-size:15px}#you{bottom:calc(var(--ch) + 30px)}}
+@media(prefers-reduced-motion:reduce){.hand{transition:none}}
+</style>
+</head>
+<body data-dir="wall">
+<header>
+  <h1>Iturufu</h1>
+  <nav aria-label="Table direction">
+    <button data-go="wall">Painted wall</button><button data-go="spiral">Clay spiral</button><button data-go="bands">Ochre bands</button>
+  </nav>
+  <button id="reveal">Reveal the trump</button>
+</header>
+<main>
+  <canvas aria-hidden="true"></canvas>
+  <div id="cards"></div>
+  <p class="tag" id="cpu">Computer <b>17</b></p>
+  <p class="tag" id="you">You <b>24</b></p>
+  <p class="tag" id="left">20 left</p>
+  <p class="tag" id="call" role="status"></p>
+</main>
+<footer><h2></h2><p></p></footer>
+<script>
+{
+const $=s=>document.querySelector(s), main=$('main'), cards=$('#cards'), cv=$('canvas');
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const DIRS={
+  wall:['Painted wall','Diamonds in black, white and red cover the table, with plain earth in the middle for the trick. The reveal spreads as a growing diamond. The boldest of the three.'],
+  spiral:['Clay spiral','One huge spiral in dark clay, coiled around the deck. Light does all the drawing, so the cards stand out most. The reveal swirls outward and heats the ridges red.'],
+  bands:['Ochre bands','Zigzag bands frame a smooth ochre floor, so each player has a side. The reveal runs outward along both bands. The brightest and calmest.'],
+};
+
+/* Cards: angular suits cut as nested ridges */
+const dia=(x,y,r)=>`M${x} ${y-r}L${x+r} ${y}L${x} ${y+r}L${x-r} ${y}Z`;
+const SUIT={
+  D:'M0-32L25 0L0 32L-25 0Z',
+  H:'M0 31L-29-1L-29-16L-15-29L0-16L15-29L29-16L29-1Z',
+  S:'M0-32L29 1L29 14L15 23L5 15L11 32L-11 32L-5 15L-15 23L-29 14L-29 1Z',
+  C:dia(0,-16,16)+dia(-15,5,15)+dia(15,5,15)+'M0 2L10 32L-10 32Z',
+};
+const CORE={...SUIT,S:'M0-32L29 1L29 14L15 23L0 10L-15 23L-29 14L-29 1Z'};
+const NAME={S:'spades',H:'hearts',D:'diamonds',C:'clubs'}, RANK={A:'Ace',K:'King',Q:'Queen',J:'Jack'};
+const ink=s=>s==='H'||s==='D'?'#a8321c':'#17100d';
+const leaves=r=>dia(0,-16,r)+dia(-15,5,r)+dia(15,5,r);
+const big=(s,t)=>`<g transform="${t}"><path d="${SUIT[s]}" fill="${ink(s)}"/>${s==='C'
+  ?`<path d="${leaves(9.5)}" fill="#f7f7f4"/><path d="${leaves(4.5)}" fill="${ink(s)}"/>`
+  :`<path d="${CORE[s]}" transform="translate(0 ${s==='S'?-1:0}) scale(.68)" fill="#f7f7f4"/><path d="${CORE[s]}" transform="translate(0 ${s==='S'?-2:0}) scale(.38)" fill="${ink(s)}"/>`}</g>`;
+const zig=(y,a,n,w=100)=>Array.from({length:n+1},(_,i)=>`${(i*w/n).toFixed(1)},${y+(i%2?-a:a)}`).join(' ');
+const svg=body=>`<svg viewBox="0 0 100 140" aria-hidden="true">${body}</svg>`;
+function face(c){
+  const [r,s]=c, corner=`<text x="8" y="32" font-family="Protest Strike,Impact,sans-serif" font-size="31" fill="${ink(s)}">${r}</text><path d="${SUIT[s]}" transform="translate(17 47) scale(.29)" fill="${ink(s)}"/>`;
+  const mid='KQJ'.includes(r)
+    ? big(s,'translate(58 36) scale(.74)')+big(s,'translate(42 104) rotate(180) scale(.74)')+[0,1,2].map(i=>`<polyline points="${zig(66+i*4,4,10)}" fill="none" stroke="${i===1?'#d1912f':ink(s)}" stroke-width="3"/>`).join('')
+    : big(s,'translate(50 76) scale(1.02)');
+  return svg(`<rect width="100" height="140" rx="5" fill="#f7f7f4"/>${mid}${corner}<g transform="rotate(180 50 70)">${corner}</g>`);
+}
+const BACK={
+  wall:()=>[0,1,2,3,4,5,6].map(i=>`<path d="M50 ${-22+i*14}L${116-i*10} 70L50 ${162-i*14}L${-16+i*10} 70Z" fill="${['#17100d','#f4f4f0','#17100d','#a8321c'][i%4]}"/>`).join(''),
+  spiral:()=>{let d='';for(let t=0;t<44;t+=.12)d+=`${d?'L':'M'}${(50+t*1.9*Math.cos(t)).toFixed(1)} ${(70+t*1.9*Math.sin(t)).toFixed(1)}`;return `<rect width="100" height="140" fill="#a8321c"/><path d="${d}" fill="none" stroke="#17100d" stroke-width="6.5"/>`},
+  bands:()=>'<rect width="100" height="140" fill="#d1912f"/>'+Array.from({length:14},(_,i)=>`<polyline points="${zig(4+i*11,8,6)}" fill="none" stroke="${['#17100d','#f4f4f0','#a8321c'][i%3]}" stroke-width="5.5"/>`).join(''),
+};
+let uid=0;
+const back=d=>{const id='b'+uid++;return svg(`<rect width="100" height="140" rx="5" fill="#f7f7f4"/><clipPath id="${id}"><rect x="5" y="5" width="90" height="130" rx="2"/></clipPath><g clip-path="url(#${id})">${BACK[d]()}</g>`)};
+const HAND=['7H','KS','JD','4C'];
+let dir='wall';
+const card=(cls,x,html,extra='',style='')=>`<div class="card ${cls}" ${extra} style="--x:${x};${style}">${html}</div>`;
+function drawCards(){
+  cards.innerHTML=
+    [-1,0,1].map(i=>card('opp',i*.62,back(dir),'aria-hidden="true"',`--r:${-i*5}deg`)).join('')
+    +card('trump',-1.05,face('6H'),'id="trump" role="img" aria-label="Trump card: 6 of hearts"','--r:90deg')
+    +[0,1,2].map(i=>card('deck',-1.65,back(dir),i===2?'id="deck" aria-hidden="true"':'aria-hidden="true"',`--y:${-i*2.5}px`)).join('')
+    +card('led',.42,face('AS'),'role="img" aria-label="The computer led the ace of spades"','--r:-4deg')
+    +HAND.map((c,i)=>`<button class="card hand" data-card="${c}" aria-label="Play ${RANK[c[0]]||c[0]} of ${NAME[c[1]]}" style="--x:${(i-1.5)*1.1}">${face(c)}</button>`).join('');
+}
+
+/* Table: ridges are computed in the shader, so they stay sharp at any size */
+const FRAG=`#version 300 es
+precision highp float;
+uniform vec2 res,mid,deck,light,src; uniform float dpr,dir,k,wave,power; out vec4 o;
+const vec3 BLACK=vec3(.075,.05,.042),WHITE=vec3(.9,.89,.85),RED=vec3(.56,.13,.06),EARTH=vec3(.43,.115,.055),OCHRE=vec3(.76,.46,.12),CLAY=vec3(.085,.062,.054),CLAY2=vec3(.125,.062,.045);
+/* whole-number hash: float versions round differently per cell on some GPUs and crack the plaster */
+float hash(ivec2 c){uvec2 q=uvec2(c+20000)*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n>>8)/16777216.;}
+float noise(vec2 p){vec2 b=floor(p),f=p-b;ivec2 i=ivec2(b);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+ivec2(1,0)),f.x),mix(hash(i+ivec2(0,1)),hash(i+1),f.x),f.y);}
+float tri(float x){return abs(fract(x)-.5)*2.;}
+/* x: ridge coordinate, y: paint shift, z: 1 on smooth floor */
+vec3 field(vec2 p){
+  vec2 q=p-mid;
+  if(dir<.5){
+    vec2 a=vec2(min(res.x*.47,430.*k),min(res.y*.36,250.*k));
+    float m=(abs(q.x)/a.x+abs(q.y)/a.y-1.)*a.y*.8/(17.*k);
+    if(m<0.)return vec3(m,0,1);
+    if(m<3.)return vec3(m,0,0);
+    vec2 c=vec2(250.,330.)*k; vec2 u=q/c;
+    return vec3((tri(u.x)+tri(u.y+.5))*6.,step(.5,fract(u.x))*2.,0);
+  }
+  if(dir<1.5){ vec2 d=p-deck; return vec3(length(d)/(33.*k)-atan(d.y,d.x)/3.14159265,0,0); }
+  float y0=min(res.y*.25,185.*k);
+  float s=(abs(q.y)-y0)/(19.*k)+tri(q.x/(150.*k))*3.2-1.6;
+  return s<0.?vec3(s,0,1):vec3(s,0,0);
+}
+float front(vec2 p){ /* shape of the ripple per direction */
+  vec2 d=p-src;
+  if(dir<.5)return abs(d.x)*.8+abs(d.y);
+  if(dir<1.5){float l=length(d);return l+55.*k*smoothstep(0.,200.*k,l)*sin(atan(d.y,d.x)+l/(170.*k));}
+  return abs(d.x)+abs(d.y)*.35;
+}
+float pulse(vec2 p){ if(power<=0.)return 0.; float x=(wave-front(p))/(105.*k); return x<0.?power*exp(-x*x*5.):power*exp(-x*.75)*(.5+.5*cos(x*4.2)); }
+float height(vec2 p){
+  vec3 f=field(p); mat2 m=mat2(.8,.6,-.6,.8); float g=noise(m*p*.045/k)*2.6+noise(m*m*p*.11/k)*.8+noise(m*m*m*p*.6)*.16;
+  if(f.z>.5)return g+3.*smoothstep(-1.2,0.,f.x)+pulse(p)*7.;
+  float t=fract(f.x); return g+k*9.*pow(max(4.*t*(1.-t),0.),.6)*(1.+1.5*pulse(p));
+}
+vec3 paint(vec2 p){
+  vec3 f=field(p); float i=floor(f.x)+f.y, n=mod(i,4.);
+  if(dir<.5){ if(f.z>.5)return EARTH; if(f.x<3.&&abs(p.x-mid.x)<res.x)return n<.5||n>1.5&&n<2.5?BLACK:n<1.5?WHITE:RED; return n<.5||n>1.5&&n<2.5?BLACK:n<1.5?WHITE:RED; }
+  if(dir<1.5)return mod(i,2.)<.5?CLAY:CLAY2;
+  if(f.z>.5)return OCHRE; float m=mod(i,6.);
+  return m<.5||(m>2.5&&m<3.5)?BLACK:(m<1.5||m>4.5)?WHITE:m<2.5?RED:OCHRE*.8;
+}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,res.y*dpr-gl_FragCoord.y)/dpr; float e=.9;
+  float h=height(p); vec2 g=vec2(height(p+vec2(e,0))-h,height(p+vec2(0,e))-h)/e;
+  vec3 n=normalize(vec3(-g*1.15,1.)), L=normalize(vec3(light-p,(dir>.5&&dir<1.5?120.:210.)*k));
+  vec2 to=normalize(L.xy+1e-4); float slope=L.z/max(length(L.xy),.05), sh=0.;
+  for(int i=1;i<7;i++){float s=float(i)*3.6*k; sh=max(sh,(height(p+to*s)-h-s*slope)/(5.*k));}
+  float lit=max(dot(n,L),0.)*(1.-.75*clamp(sh,0.,1.)), far=length(light-p)/length(res);
+  vec3 c=vec3(0); for(int i=0;i<4;i++)c+=paint(p+(vec2(i&1,i>>1)-.5)*.5/dpr*1.4); c*=.25;
+  c*=.93+.14*noise(p*.8);
+  bool sp=dir>.5&&dir<1.5; float w=pulse(p);
+  vec3 col=c*(sp?vec3(.2,.2,.24):vec3(.34,.33,.36))+c*lit*(sp?vec3(3.6,3.,2.5):vec3(1.75,1.62,1.45))*mix(1.15,sp?.35:.62,smoothstep(0.,.95,far));
+  col+=sp?vec3(.02)*pow(lit,6.):vec3(0);
+  col+=w*(sp?vec3(.85,.16,.05)*(.25+lit):c*.7+vec3(.1,.05,.02));
+  o=vec4(pow(clamp(col,0.,1.),vec3(1./1.35)),1);
+}`;
+const gl=cv.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
+let U=null;
+if(gl){
+  const pr=gl.createProgram();
+  for(const [t,s] of [[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'],[gl.FRAGMENT_SHADER,FRAG]]){
+    const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));
+    gl.attachShader(pr,sh);
+  }
+  gl.linkProgram(pr);
+  if(gl.getProgramParameter(pr,gl.LINK_STATUS)){gl.useProgram(pr);U=n=>gl.getUniformLocation(pr,n);gl.bindVertexArray(gl.createVertexArray())}
+}
+if(!U)cv.hidden=true;
+let light=null, ripple=null, queued=false;
+const spot=el=>{const a=el.getBoundingClientRect(),b=main.getBoundingClientRect();return[a.left+a.width/2-b.left,a.top+a.height/2-b.top]};
+const ask=()=>{if(!queued&&U){queued=true;requestAnimationFrame(draw)}};
+function draw(now){
+  queued=false;
+  const w=main.clientWidth,h=main.clientHeight,d=Math.min(devicePixelRatio||1,2),k=Math.max(.62,Math.min(w,h*1.5)/1100);
+  if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  gl.viewport(0,0,cv.width,cv.height);
+  let wave=0,power=0;
+  if(ripple){
+    const t=(now-ripple.at)/1000,reach=w*.8+h*.6;
+    wave=t*reach/ripple.secs-60;power=ripple.power*Math.max(0,1-(t/ripple.secs)**2);
+    if(t>=ripple.secs)ripple=null;else ask();
+  }
+  const v2=(n,a)=>gl.uniform2f(U(n),a[0],a[1]),v1=(n,a)=>gl.uniform1f(U(n),a);
+  v2('res',[w,h]);v2('mid',[w/2,h/2]);v2('deck',spot($('#deck')));v2('light',light||[w*.16,h*.08]);v2('src',ripple?ripple.src:[0,0]);
+  v1('dpr',d);v1('k',k);v1('dir',Object.keys(DIRS).indexOf(dir));v1('wave',wave);v1('power',Math.max(0,power));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const send=(src,power,secs)=>{if(!calm.matches){ripple={src,power,secs,at:performance.now()};ask()}};
+
+/* The reveal: lift from the deck, turn over, slide under, ripple */
+let run=0;
+async function reveal(){
+  const me=++run,t=$('#trump'),call=$('#call');
+  call.getAnimations().forEach(a=>a.cancel());t.getAnimations().forEach(a=>a.cancel());
+  call.textContent='Iturufu: hearts';
+  if(calm.matches){call.style.opacity=1;setTimeout(()=>{if(me===run)call.style.opacity=0},1800);return}
+  const at=(x,y,r,s)=>`translate(calc(${x}*var(--cw)),${y}px) rotate(${r}deg) scale(${s})`;
+  t.style.zIndex=5;t.innerHTML=back(dir);
+  const go=(frames,ms,easing)=>t.animate(frames.map(transform=>({transform})),{duration:ms,easing,fill:'forwards'}).finished;
+  try{
+    await go([at(-1.65,-5,0,'1,1'),at(-1.65,-34,0,'1.12,1.12')],260,'ease-out');
+    await go([at(-1.65,-34,0,'1.12,1.12'),at(-1.35,-40,0,'.02,1.16')],170,'ease-in');
+    if(me!==run)return; t.innerHTML=face('6H');
+    await go([at(-1.35,-40,0,'.02,1.16'),at(-1.05,-34,0,'1.14,1.14')],190,'ease-out');
+    await new Promise(r=>setTimeout(r,260)); if(me!==run)return;
+    await go([at(-1.05,-34,0,'1.14,1.14'),at(-1.05,0,90,'1,1')],240,'cubic-bezier(.6,0,.9,.5)');
+  }catch{return}
+  if(me!==run)return;
+  t.style.zIndex='';t.getAnimations().forEach(a=>a.cancel());
+  send(spot($('#deck')),1.15,2.8);
+  call.animate([{opacity:0},{opacity:1,offset:.08},{opacity:1,offset:.8},{opacity:0}],{duration:2200});
+}
+function show(d,play=true){
+  dir=DIRS[d]?d:'wall';run++;ripple=null;document.body.dataset.dir=dir;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===dir));
+  $('footer h2').textContent=DIRS[dir][0];$('footer p').textContent=DIRS[dir][1];
+  drawCards();ask();if(play)reveal();
+}
+$('nav').addEventListener('click',e=>{const d=e.target.dataset.go;if(d){history.replaceState(null,'','#'+d);show(d)}});
+$('#reveal').addEventListener('click',()=>show(dir));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+cards.addEventListener('click',e=>{
+  const b=e.target.closest('.hand');if(!b)return;
+  const old=$('.played');if(old){old.classList.remove('played');old.style.setProperty('--x',old.dataset.x);if(old===b)return}
+  b.dataset.x=b.style.getPropertyValue('--x');
+  const from=main.clientHeight-18-b.offsetHeight/2;
+  b.style.setProperty('--to',`${main.clientHeight/2-from}px`);b.style.setProperty('--x',1.5);b.style.setProperty('--r','5deg');b.classList.add('played');
+  setTimeout(()=>{if(b.isConnected)send(spot(b),.5,1.6)},calm.matches?0:300);
+});
+main.addEventListener('pointermove',e=>{const b=main.getBoundingClientRect();light=[e.clientX-b.left,e.clientY-b.top];ask()});
+main.addEventListener('pointerleave',()=>{light=null;ask()});
+const size=new ResizeObserver(ask);size.observe(main);
+show(location.hash.slice(1),false);
+(document.fonts?.ready||Promise.resolve()).then(()=>setTimeout(reveal,350));
+}
+</script>
+</body>
+</html>

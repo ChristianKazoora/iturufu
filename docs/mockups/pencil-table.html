@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iturufu in pencil</title>
+<meta name="claude:search" content="Iturufu, a two-player Rwandan card game, drawn in pencil: Imigongo-inspired diamonds, spiral and zigzag bands in graphite hatching on paper. Revealing the trump shades the table in with coloured pencil. Move the light, play a card, replay the reveal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Londrina+Sketch&family=Londrina+Solid:wght@400&display=swap">
+<style>
+:root{color-scheme:light;--paper:#eceded;--card:#fcfcfa;--lead:#2b2a2e;--red:#a92c17}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100svh;min-height:560px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--paper);color:var(--lead);font:500 16px/1.45 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,footer{padding:10px max(16px,calc(50vw - 620px));display:flex;gap:10px 28px;align-items:center;flex-wrap:wrap}
+h1{margin:0;font:400 44px/1 "Londrina Sketch","Londrina Solid",sans-serif}
+nav{display:flex;gap:4px;flex:1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid #1f6fb5;outline-offset:3px}
+nav button{min-height:44px;padding:0 14px;border-bottom:4px solid transparent;font-weight:700}
+nav button[aria-pressed=true]{border-color:var(--red)}
+#reveal{min-height:44px;padding:0 20px;background:var(--red);color:#fff;font-weight:700;clip-path:polygon(0 4%,99% 0,100% 95%,1% 100%)}
+footer{gap:4px 28px}footer h2{margin:0;font:400 25px/1.1 "Londrina Solid",sans-serif}
+footer p{margin:0;flex:1 1 380px;max-width:80ch}
+main{position:relative;overflow:hidden;--cw:clamp(58px,min(18.5vw,13.5svh),122px);--ch:calc(var(--cw)*1.4);touch-action:pan-y}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.card{position:absolute;left:50%;top:50%;width:var(--cw);height:var(--ch);padding:0;margin:calc(var(--ch)/-2) 0 0 calc(var(--cw)/-2);transform:translate(calc(var(--x)*var(--cw)),var(--y,0px)) rotate(var(--r,0deg))}
+.card::before{content:"";position:absolute;inset:0;transform:translate(var(--sx,5px),var(--sy,7px));background:var(--shade) center/100% 100%}
+.card img{position:relative;display:block;width:100%;height:100%}
+.flip{position:absolute;inset:0;display:block;transform-style:preserve-3d}
+.flip img{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip img:first-child{transform:rotateY(180deg)}
+#deck img{position:absolute;inset:0;transform:translateY(calc(var(--i)*-2.5px))}
+.before #trump,.before #led,.before #left{opacity:0}
+.before #deck{--x:-2.15!important;--r:-5deg!important}
+.hand{top:auto;bottom:18px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.hand:hover,.hand:focus-visible{--y:-16px}
+.hand.played{--y:var(--to);z-index:3}
+.opp{top:0;margin-top:calc(var(--ch)*-.42)}
+.tag{position:absolute;margin:0;padding:3px 12px;background:var(--card);font-weight:700;white-space:nowrap;clip-path:polygon(1% 5%,98% 0,100% 93%,0 100%)}
+.tag b{font:400 23px/1 "Londrina Solid",sans-serif}
+#cpu{top:12px;right:max(12px,calc(50% - 560px))}#you{bottom:18px;right:max(12px,calc(50% - 560px))}
+#left{left:50%;top:50%;transform:translate(calc(var(--cw)*-1.65 - 50%),calc(var(--ch)*.5 + 14px))}
+#call{left:50%;top:50%;transform:translate(-50%,calc(var(--ch)*-.5 - 100% - 12px));padding:6px 24px 8px;color:var(--red);font:400 clamp(34px,6vw,56px)/1 "Londrina Sketch","Londrina Solid",sans-serif;opacity:0;z-index:4}
+@media(max-width:700px){header,footer{padding:8px 16px}nav{order:3;flex-basis:100%;justify-content:space-between}#reveal{margin-left:auto}footer p{font-size:15px}#you{bottom:calc(var(--ch) + 30px)}}
+@media(prefers-reduced-motion:reduce){.hand{transition:none}}
+</style>
+</head>
+<body data-dir="wall">
+<header>
+  <h1>Iturufu</h1>
+  <nav aria-label="Pattern">
+    <button data-go="wall">Diamonds</button><button data-go="spiral">Spiral</button><button data-go="bands">Zigzag bands</button>
+  </nav>
+  <button id="reveal">Reveal the trump</button>
+</header>
+<main>
+  <canvas aria-hidden="true"></canvas>
+  <div id="cards"></div>
+  <p class="tag" id="cpu">Computer <b>17</b></p>
+  <p class="tag" id="you">You <b>24</b></p>
+  <p class="tag" id="left">20 left</p>
+  <p class="tag" id="call" role="status"></p>
+</main>
+<footer><h2></h2><p></p></footer>
+<script>
+{
+const $=s=>document.querySelector(s), main=$('main'), cards=$('#cards'), cv=$('canvas');
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const DIRS={
+  wall:['Diamonds','Drawn in graphite first. Revealing the trump shades the diamonds in with red and black pencil, starting where the stack lands.'],
+  spiral:['Spiral','One long coil sketched around the deck. Revealing the trump works red pencil outward along it.'],
+  bands:['Zigzag bands','Two borders around an open middle. Revealing the trump lays ochre across the floor and colours each band.'],
+};
+
+/* Cards: every shape is filled with real pencil strokes, then rubbed through paper grain */
+const LEAD='#29282d',RED='#b02c15',OCHRE='#cf8a1c',CW=100,CH=140,SC=3;
+const dia=(x,y,r)=>[[x,y-r],[x+r,y],[x,y+r],[x-r,y]];
+const pts=d=>d.trim().split(' ').map(q=>q.split(',').map(Number));
+const spade=pts('0,-32 29,1 29,14 15,23 5,15 11,32 -11,32 -5,15 -15,23 -29,14 -29,1');
+const SUIT={
+  D:[pts('0,-32 25,0 0,32 -25,0')],
+  H:[pts('0,31 -29,-1 -29,-16 -15,-29 0,-16 15,-29 29,-16 29,-1')],
+  S:[spade],
+  C:[dia(0,-16,16),dia(-15,5,15),dia(15,5,15),pts('0,2 10,32 -10,32')],
+};
+const CORE={...SUIT,S:[pts('0,-32 29,1 29,14 15,23 0,10 -15,23 -29,14 -29,1')]};
+const leaves=r=>[dia(0,-16,r),dia(-15,5,r),dia(15,5,r)];
+const NAME={S:'spades',H:'hearts',D:'diamonds',C:'clubs'}, RANK={A:'Ace',K:'King',Q:'Queen',J:'Jack'};
+/* hand-lettered ranks, drawn as strokes in a 20 by 28 box */
+const GLYPH={A:['1,28 10,0 19,28','5,18 15,18'],K:['3,0 3,28','18,0 3,16','8,12 19,28'],Q:['10,0 19,8 19,19 10,27 1,19 1,8 10,0','11,18 20,29'],J:['7,0 18,0','14,0 14,21 8,28 1,21'],
+ 7:['1,0 19,0 7,28'],6:['16,0 4,12 1,20 6,28 14,28 19,21 14,14 3,16'],5:['17,0 4,0 3,12 13,11 19,19 13,28 1,26'],4:['13,28 13,0 1,19 20,19'],3:['2,0 18,0 9,11 18,18 13,28 1,26']};
+const inkOf=s=>s==='H'||s==='D'?RED:LEAD;
+const move=(polys,x,y,k,turn=1)=>polys.map(p=>p.map(([a,b])=>[x+a*k*turn,y+b*k*turn]));
+function rng(n){return()=>{n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function sheet(seed){
+  const el=document.createElement('canvas');el.width=CW*SC;el.height=CH*SC;
+  const c=el.getContext('2d',{willReadFrequently:true}),r=rng(seed),j=a=>(r()-.5)*2*a;c.scale(SC,SC);c.lineCap=c.lineJoin='round';
+  const trace=(ps,close=true)=>{c.beginPath();ps.forEach(p=>{p.forEach((q,i)=>c[i?'lineTo':'moveTo'](...q));if(close)c.closePath()})};
+  const api={c,r,el,
+    hatch(ps,color,{a=-.9,gap=1.25,w=1.25,o=.75}={}){
+      c.save();trace(ps);c.clip();c.strokeStyle=color;
+      const all=ps.flat(),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
+      const R=Math.hypot(Math.max(...xs)-mx,Math.max(...ys)-my)+3;
+      c.translate(mx,my);c.rotate(a);
+      for(let v=-R;v<R;v+=gap*(.75+r()*.5)){
+        let u=-R-r()*14;
+        while(u<R){const len=26+r()*38,b=j(.9);c.globalAlpha=o*(.5+r()*.5);c.lineWidth=w*(.6+r()*.7);c.beginPath();c.moveTo(u,v+j(.5));c.quadraticCurveTo(u+len/2,v+b,u+len,v+j(.5));c.stroke();u+=len*(.82+r()*.15)}
+      }
+      c.restore();
+    },
+    line(p,color,{w=.8,o=.85,n=2,amp=.45,close=true}={}){
+      const q=close?[...p,p[0]]:p;c.strokeStyle=color;
+      for(let k=0;k<n;k++){
+        c.globalAlpha=o*(.7+r()*.3);c.lineWidth=w*(.8+r()*.4);c.beginPath();
+        q.forEach(([x,y],i)=>{
+          if(!i)return c.moveTo(x+j(amp),y+j(amp));
+          const [a,b]=q[i-1];c.quadraticCurveTo((a+x)/2+j(amp*1.6),(b+y)/2+j(amp*1.6),x+j(amp),y+j(amp));
+        });c.stroke();
+      }c.globalAlpha=1;
+    },
+    rub(ps){c.save();c.globalCompositeOperation='destination-out';trace(ps);c.fill();c.restore()},
+    finish(clip){
+      /* pigment catches on the high points of the paper */
+      const d=c.getImageData(0,0,el.width,el.height),W=el.width,g=new Float32Array(W*el.height).map(()=>r());
+      for(let i=0;i<g.length;i++){const m=(g[i]+(g[i+1]??.5)+(g[i+W]??.5)+(g[i+W+1]??.5))/4,al=d.data[i*4+3]/255;d.data[i*4+3]=255*al*Math.min(1,Math.max(.12,(al*1.25+m-.62)*2.1))}
+      const out=document.createElement('canvas');out.width=W;out.height=el.height;const o=out.getContext('2d');
+      if(clip){o.fillStyle='#fcfcfa';o.beginPath();clip.forEach((q,i)=>o[i?'lineTo':'moveTo'](q[0]*SC,q[1]*SC));o.closePath();o.fill()}
+      const t=document.createElement('canvas');t.width=W;t.height=el.height;t.getContext('2d').putImageData(d,0,0);
+      if(clip)o.globalCompositeOperation='source-atop';o.drawImage(t,0,0);return out.toDataURL();
+    }};
+  return api;
+}
+const EDGE=pts('5,1.2 95,1.6 98.6,5 98.4,135 95,138.6 5,138.4 1.4,135 1.6,5');
+const solid=(p,ps,col)=>{p.hatch(ps,col,{a:-.95,gap:1.15,o:.85});p.hatch(ps,col,{a:-.55,gap:1.7,o:.6})};
+function suit(p,s,x,y,k,turn=1){
+  const col=inkOf(s),at=(q,m,dy=0)=>move(q,x,y+dy*k*turn,k*m,turn);
+  solid(p,at(SUIT[s],1),col);
+  const ring=s==='C'?move(leaves(9.5),x,y,k,turn):at(CORE[s],.68,s==='S'?-1:0),core=s==='C'?move(leaves(4.8),x,y,k,turn):at(CORE[s],.4,s==='S'?-2:0);
+  p.rub(ring);solid(p,core,col);
+  [...at(SUIT[s],1),...ring,...core].forEach(q=>p.line(q,col,{w:.9}));
+}
+const zig=(y,a,n,w=100)=>Array.from({length:n+1},(_,i)=>[i*w/n,y+(i%2?-a:a)]);
+const strip=(y,a,n,t)=>[...zig(y,a,n),...zig(y+t,a,n).reverse()];
+const store={};
+const img=(key,make)=>`<img alt="" draggable="false" src="${store[key]??=make()}">`;
+const seedOf=k=>[...k].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7);
+function face(c){return img(c,()=>{
+  const [r,s]=c,p=sheet(seedOf(c)),col=inkOf(s);
+  if('KQJ'.includes(r)){
+    suit(p,s,57,36,.72);suit(p,s,43,104,.72,-1);
+    [[60,OCHRE],[66,col],[72,OCHRE]].forEach(([y,k])=>{const q=strip(y,3.5,10,5);solid(p,[q],k);p.line(q,LEAD,{w:.6,o:.7})});
+  }else suit(p,s,50,71,.86);
+  for(const t of [1,-1]){
+    const X=t>0?8:92,Y=t>0?9:131;
+    GLYPH[r].forEach(g=>{const q=pts(g).map(([a,b])=>[X+a*.86*t,Y+b*.86*t]);p.line(q,col,{w:2.1,o:.95,n:3,amp:.5,close:false});p.line(q,col,{w:.8,o:.9,n:2,amp:1.3,close:false})});
+    const small=move(SUIT[s],X+8.6*t,Y+37*t,.27,t);solid(p,small,col);solid(p,small,col);small.forEach(q=>p.line(q,col,{w:.7,amp:.25}));
+  }
+  p.line(EDGE,LEAD,{w:.8,amp:.5,o:.8});return p.finish(EDGE);
+})}
+const BACK={
+  wall(p){[0,1,2,3,4,5,6].forEach(i=>{const q=[[50,-22+i*14],[116-i*10,70],[50,162-i*14],[-16+i*10,70]];p.rub([q]);const k=[LEAD,0,LEAD,RED][i%4];if(k)solid(p,[q],k);p.line(q,LEAD,{w:.8})})},
+  spiral(p){const e=o=>{const q=[];for(let t=0;t<44;t+=.2)q.push([50+(t*1.9+o)*Math.cos(t),70+(t*1.9+o)*Math.sin(t)]);return q},a=e(0),b=e(6);solid(p,[[[0,0],[100,0],[100,140],[0,140]]],RED);const band=[...a,...b.reverse()];p.rub([band]);solid(p,[band],LEAD);p.line(a,LEAD,{close:false,amp:.3});p.line(b,LEAD,{close:false,amp:.3})},
+  bands(p){for(let i=0;i<14;i++){const q=strip(-6+i*11,8,6,11),k=[LEAD,0,RED,OCHRE][i%4];if(k)solid(p,[q],k);p.line(q,LEAD,{w:.8})}},
+};
+const back=d=>img('back-'+d,()=>{
+  const p=sheet(seedOf(d));BACK[d](p);
+  p.c.globalCompositeOperation='destination-in';p.c.globalAlpha=1;p.c.fillRect(6,6,88,128);p.c.globalCompositeOperation='source-over';
+  p.line([[6,6],[94,6],[94,134],[6,134]],LEAD);p.line(EDGE,LEAD,{w:.8,o:.8});return p.finish(EDGE);
+});
+{ /* cast shadows are hatched too */
+  const p=sheet(5);p.hatch([[[2,2],[98,2],[98,138],[2,138]]],LEAD,{a:-.8,gap:1.9,w:1.3,o:.8});p.hatch([[[2,2],[98,2],[98,138],[2,138]]],LEAD,{a:-.5,gap:2.4,w:1.2,o:.6});
+  main.style.setProperty('--shade',`url(${p.finish()})`);
+}
+const HAND=['7H','KS','JD','4C'];
+let dir='wall';
+const card=(cls,x,html,extra='',style='')=>`<div class="card ${cls}" ${extra} style="--x:${x};${style}">${html}</div>`;
+const flip=c=>`<span class="flip">${back(dir)}${face(c)}</span>`;
+function drawCards(){
+  main.classList.toggle('before',!calm.matches);
+  cards.innerHTML=
+    [-1,0,1].map(i=>card('opp',i*.62,back(dir),'aria-hidden="true"',`--r:${-i*5}deg`)).join('')
+    +card('trump',-.95,flip('6H'),'id="trump" role="img" aria-label="Trump card: 6 of hearts"','--r:90deg;--sx:7px;--sy:-5px')
+    +card('deck',-1.65,[0,1,2,3].map(i=>back(dir).replace('<img','<img style="--i:'+i+'"')).join(''),'id="deck" aria-hidden="true"')
+    +card('led',.42,flip('AS'),'id="led" role="img" aria-label="The computer led the ace of spades"','--r:-4deg')
+    +HAND.map((c,i)=>`<button class="card hand" data-card="${c}" aria-label="Play ${RANK[c[0]]||c[0]} of ${NAME[c[1]]}" style="--x:${(i-1.5)*1.1}">${face(c)}</button>`).join('');
+}
+
+/* Table: ridges are computed in the shader, so they stay sharp at any size */
+const FRAG=`#version 300 es
+precision highp float;
+uniform vec2 res,mid,deck,light,src; uniform float dpr,dir,k,wave,power,tint,boil; out vec4 o;
+const vec3 PAPER=vec3(.93,.932,.928),LEAD=vec3(.17,.165,.19),RED=vec3(.70,.14,.055),EARTH=vec3(.74,.27,.13),OCHRE=vec3(.86,.55,.10);
+const float PI=3.14159265;
+float hash(ivec2 c){uvec2 q=uvec2(c+20000)*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n>>8)/16777216.;}
+float noise(vec2 p){vec2 b=floor(p),f=p-b;ivec2 i=ivec2(b);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+ivec2(1,0)),f.x),mix(hash(i+ivec2(0,1)),hash(i+1),f.x),f.y);}
+float tri(float x){return abs(fract(x)-.5)*2.;}
+/* x: band coordinate, y: colour shift, z: 1 on the open floor */
+vec3 field(vec2 p){
+  vec2 q=p-mid;
+  if(dir<.5){
+    vec2 a=vec2(min(res.x*.47,430.*k),min(res.y*.36,250.*k));
+    float m=(abs(q.x)/a.x+abs(q.y)/a.y-1.)*a.y*.8/(20.*k);
+    if(m<0.)return vec3(m,0,1);
+    if(m<3.)return vec3(m,0,0);
+    vec2 u=q/(vec2(250.,330.)*k);
+    return vec3((tri(u.x)+tri(u.y+.5))*5.,step(.5,fract(u.x))*2.,0);
+  }
+  if(dir<1.5){vec2 d=p-deck;return vec3(length(d)/(36.*k)-atan(d.y,d.x)/PI,0,0);}
+  float y0=min(res.y*.25,185.*k);
+  float s=(abs(q.y)-y0)/(22.*k)+tri(q.x/(150.*k))*3.-1.5;
+  return vec3(s,0,s<0.?1.:0.);
+}
+float front(vec2 p){
+  vec2 d=p-src;
+  if(dir<.5)return abs(d.x)*.8+abs(d.y);
+  if(dir<1.5){float l=length(d);return l+55.*k*smoothstep(0.,200.*k,l)*sin(atan(d.y,d.x)+l/(170.*k));}
+  return abs(d.x)+abs(d.y)*.35;
+}
+vec2 wob(vec2 p,float s){return (vec2(noise(p*.022+s),noise(p*.022+s+37.))-.5)*7.+(vec2(noise(p*.09+s),noise(p*.09+s+11.))-.5)*1.8;}
+vec2 slope(vec2 p,float f){vec2 g=vec2(field(p+vec2(1.,0)).x,field(p+vec2(0,1.)).x)-f;if(dir>.5&&dir<1.5)g=mod(g+1.,2.)-1.;return g;}
+/* one layer of parallel strokes: each has its own pressure, length and slight curve */
+float hatch(vec2 p,float ang,float gap,float seed){
+  vec2 d=vec2(cos(ang),sin(ang)); float u=dot(p,d),v=dot(p,vec2(-d.y,d.x))+noise(p*.013+seed)*9.;
+  float n=floor(v/gap),r=hash(ivec2(int(n),int(seed)*31)),s=u/(70.+60.*r)+r*9.,c=floor(s),t=s-c;
+  float pr=hash(ivec2(int(n)*7+int(c),int(seed)*17+5));
+  float a=abs(fract(v/gap)-.5+(r-.5)*.3),w=.24+.2*pr;
+  return smoothstep(w+.2,w-.12,a)*(.55+.45*pr)*(.55+.45*smoothstep(0.,.1,t)*smoothstep(1.,.8,t));
+}
+float grain;
+/* pigment only reaches the paper's hollows when pressed hard */
+float lay(vec2 p,float ang,float gap,float seed,float press){
+  if(press<=.01)return 0.;
+  float x=press*(.34+.86*hatch(p,ang,gap,seed)); return smoothstep(grain-.3,grain+.42,x)*min(1.,.3+press);
+}
+float stroke(vec2 p,float s,float w){
+  vec2 q=p+wob(p,s+boil*13.);vec3 f=field(q);if(f.x<-.5)return 0.;
+  float d=abs(f.x-floor(f.x+.5))/max(length(slope(q,f.x)),1e-4);
+  float pr=.55+.6*noise(p*.03+s*3.);
+  return smoothstep(w*pr+.7,w*pr-.5,d)*smoothstep(.05,.55,pr*1.05-grain*.55);
+}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,res.y*dpr-gl_FragCoord.y)/dpr;
+  grain=clamp((noise(p*1.05)*.5+noise(p*.52+9.)*.3+noise(p*2.1+3.)*.2-.5)*1.25+.5,0.,1.);
+  vec3 col=PAPER*(.985+.03*grain);
+  /* the drawing stops short of the sheet's edge */
+  float edge=min(min(p.x,res.x-p.x),min(p.y,res.y-p.y)),on=smoothstep(6.,30.,edge-14.*noise(p*vec2(.05,.05))-9.*noise(p*.21));
+  vec2 q=p+wob(p,71.); vec3 f=field(q); float i=floor(f.x)+f.y,n=mod(i,4.);
+  vec3 pig=LEAD; float hard=0.,grey=0.;
+  if(f.z>.5){pig=dir<.5?EARTH:OCHRE;hard=.6;grey=.13;}
+  else if(dir<.5){ if(n<.5||(n>1.5&&n<2.5)){hard=.98;grey=.72;}else if(n>2.5){pig=RED;hard=.92;grey=.36;} }
+  else if(dir<1.5){ if(mod(i,2.)<.5){hard=.88;grey=.62;}else{pig=RED;hard=.66;grey=.12;} }
+  else{ float m=mod(i,6.); if(m<.5||(m>2.5&&m<3.5)){hard=.98;grey=.72;}else if(m<1.5||m>4.5){}else if(m<2.5){pig=RED;hard=.92;grey=.36;}else{pig=OCHRE;hard=.86;grey=.22;} }
+  float ang=-.95+(f.z>.5?0.:(mod(i,2.)<.5?.16:-.2));
+  /* how much of the colour has been laid down here */
+  float w=wave-front(p)+(noise(p*.02)-.5)*90.*k+(hatch(p,ang,5.,3.)-.5)*60.*k;
+  float done=max(tint,step(.001,power)*smoothstep(0.,120.*k,w)*(1.-tint));
+  float x=(wave-front(p))/(100.*k),pulse=tint>.5?power*exp(-x*x*2.):0.;
+  /* raised ridges: the side away from the light gets hatched, the lit side is left lighter */
+  vec2 g=slope(q,f.x),to=normalize(light-p+1e-3); float t=fract(f.x),away=0.;
+  if(f.z<.5)away=-(1.-2.*t)*dot(g/max(length(g),1e-4),to);
+  else away=smoothstep(-1.3,0.,f.x)*.7*max(0.,dot(g/max(length(g),1e-4),to));
+  float shade=max(away,0.),lift=max(-away,0.);
+  float far=length(light-p)/length(res);
+  float lead=(grey*mix(1.,pig==LEAD?0.:.35,done))*(1.-.3*lift),colr=hard*done*(1.-.34*lift)*(1.+.12*shade)+pulse*.35*step(.01,hard);
+  float a=lay(p,ang,2.9,1.,lead*on),b=lay(p,ang+.35,3.5,2.,lead*.7*on);
+  col*=mix(vec3(1),LEAD,a*.85);col*=mix(vec3(1),LEAD,b*.5);
+  a=lay(p,ang+.05,3.,4.,colr*on);b=lay(p,ang-.4,3.8,5.,colr*.75*on);
+  col*=mix(vec3(1),pig,a*.93);col*=mix(vec3(1),mix(pig,vec3(1),.25),b*.6);
+  float cross=lay(p,ang+1.25,3.6,6.,(shade*.62+(f.z>.5?0.:.1*far)+pulse*.2)*on);
+  col*=mix(vec3(1),mix(LEAD,pig,.25*done),cross*.62);
+  float ln=max(stroke(p,3.,1.05),stroke(p,19.,.6)*.7)*smoothstep(0.,16.,edge-3.);
+  col*=mix(vec3(1),LEAD*1.1,ln*.88);
+  o=vec4(col,1);
+}`;
+const gl=cv.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
+let U=null;
+if(gl){
+  const pr=gl.createProgram();
+  for(const [t,s] of [[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'],[gl.FRAGMENT_SHADER,FRAG]]){
+    const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));
+    gl.attachShader(pr,sh);
+  }
+  gl.linkProgram(pr);
+  if(gl.getProgramParameter(pr,gl.LINK_STATUS)){gl.useProgram(pr);U=n=>gl.getUniformLocation(pr,n);gl.bindVertexArray(gl.createVertexArray())}
+}
+if(!U)cv.hidden=true;
+let light=null, ripple=null, queued=false, coloured=false;
+const spot=el=>{const a=el.getBoundingClientRect(),b=main.getBoundingClientRect();return[a.left+a.width/2-b.left,a.top+a.height/2-b.top]};
+/* where the deck ends up: the pattern and the colour both start here */
+const home=()=>[main.clientWidth/2-1.65*$('#deck').offsetWidth,main.clientHeight/2];
+const ask=()=>{if(!queued&&U){queued=true;requestAnimationFrame(draw)}};
+function draw(now){
+  queued=false;
+  const w=main.clientWidth,h=main.clientHeight,d=Math.min(devicePixelRatio||1,2),k=Math.max(.62,Math.min(w,h*1.5)/1100);
+  if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  gl.viewport(0,0,cv.width,cv.height);
+  let wave=0,power=0,boil=0;
+  if(ripple){
+    const t=(now-ripple.at)/1000,reach=(w*.8+h*.6)*1.1;
+    wave=t*reach/ripple.secs-60;power=ripple.power*Math.max(.01,1-(t/ripple.secs)**2);
+    boil=Math.floor(t*7)%4;
+    if(t>=ripple.secs){if(ripple.colours)coloured=true;ripple=null;power=boil=0}else ask();
+  }
+  const v2=(n,a)=>gl.uniform2f(U(n),a[0],a[1]),v1=(n,a)=>gl.uniform1f(U(n),a);
+  v2('res',[w,h]);v2('mid',[w/2,h/2]);v2('deck',home());v2('light',light||[w*.16,h*.08]);v2('src',ripple?ripple.src:[0,0]);
+  v1('dpr',d);v1('k',k);v1('dir',Object.keys(DIRS).indexOf(dir));v1('wave',wave);v1('power',Math.max(0,power));v1('tint',coloured?1:0);v1('boil',boil);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const send=(src,power,secs,colours=false)=>{if(calm.matches||(ripple?.colours&&!colours))return;ripple={src,power,secs,colours,at:performance.now()};ask()};
+
+/* The reveal: turn the top card over onto the table, then pick up the whole stack and set it down on top.
+   The trump goes below the stack in the draw order only while the two are apart, so nothing jumps. */
+let run=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const pose=(x,y,r,s=1)=>`translate(calc(${x}*var(--cw)),${y}px) rotate(${r}deg) scale(${s})`;
+/* higher cards throw their shadow further and fainter; the light stays put when a card turns */
+const shadow=(h,r,wide=1)=>{const a=-r*Math.PI/180,x=5+h*.34,y=7+h*.55;return{transform:`translate(${x*Math.cos(a)-y*Math.sin(a)}px,${x*Math.sin(a)+y*Math.cos(a)}px) scaleX(${wide})`,opacity:1-Math.min(.6,h/110)}};
+function fly(el,steps,duration,easing='ease-in-out'){
+  const o={duration,easing,fill:'forwards'};
+  el.animate(steps.map(([x,h,r,s,offset,wide])=>({...shadow(h,r,wide),...(offset!=null&&{offset})})),{...o,pseudoElement:'::before'});
+  return el.animate(steps.map(([x,h,r,s,offset])=>({transform:pose(x,-h,r,s),...(offset!=null&&{offset})})),o).finished;
+}
+const turn=(el,duration,delay=0)=>el.querySelector('.flip').animate([{transform:'perspective(700px) rotateY(-180deg)'},{transform:'perspective(700px) rotateY(0deg)'}],{duration,delay,easing:'cubic-bezier(.45,.05,.4,1)',fill:'both'});
+async function reveal(){
+  const me=++run,t=$('#trump'),deck=$('#deck'),led=$('#led'),call=$('#call'),gone=()=>me!==run;
+  call.getAnimations().forEach(a=>a.cancel());
+  call.textContent='Iturufu: hearts';
+  if(calm.matches){main.classList.remove('before');coloured=true;ask();call.style.opacity=1;setTimeout(()=>{if(me===run)call.style.opacity=0},1800);return}
+  try{
+    /* 1. top card lifts, turns over in the air, lands face up beside the stack */
+    t.style.zIndex=5;t.style.opacity=1;turn(t,620,300);
+    await fly(t,[[-2.15,8,-5,1],[-2.15,48,-3,1.08]],320,'ease-out');if(gone())return;
+    await fly(t,[[-2.15,48,-3,1.08],[-1.5,78,40,1.16,.5,.12],[-.95,46,90,1.09]],600,'linear');if(gone())return;
+    await fly(t,[[-.95,46,90,1.09],[-.95,0,90,1]],190,'ease-in');if(gone())return;
+    t.style.zIndex=1;deck.style.zIndex=2;
+    await wait(480);if(gone())return;
+    /* 2. the whole stack is picked up, loosens a little, and is carried over the trump */
+    const cards=[...deck.querySelectorAll('img')],gap=(from,to,ms,easing)=>cards.forEach((c,i)=>c.animate(from.map((g,n)=>({transform:`translate(${to[n]*i}px,${-g*i}px)`})),{duration:ms,easing,fill:'forwards'}));
+    gap([2.5,4.6],[0,-.8],340,'ease-out');
+    await fly(deck,[[-2.15,0,-5,1],[-2.15,58,-9,1.13]],360,'cubic-bezier(.3,0,.3,1)');if(gone())return;
+    gap([4.6,4.6],[-.8,.8],460,'ease-in-out');
+    await fly(deck,[[-2.15,58,-9,1.13],[-1.88,72,-3,1.16,.5],[-1.65,56,2,1.13]],480,'linear');if(gone())return;
+    await wait(110);if(gone())return;
+    /* 3. down onto the trump: the stack packs tight, the trump gives a little, colour runs out from the hit */
+    gap([4.6,1.6],[.8,0],200,'ease-in');
+    await fly(deck,[[-1.65,56,2,1.13],[-1.65,0,0,1]],200,'cubic-bezier(.6,0,.9,.6)');if(gone())return;
+    send(home(),1,4.4,true);
+    gap([1.6,3,2.5],[0,0,0],220,'ease-out');
+    deck.animate([{transform:pose(-1.65,0,0)},{transform:pose(-1.65,2,0,.985)},{transform:pose(-1.65,0,0)}],{duration:200,easing:'ease-out'});
+    t.animate([{transform:pose(-.95,0,90)},{transform:pose(-.93,1,91.6)},{transform:pose(-.95,0,90)}],{duration:240,easing:'ease-out'});
+    call.animate([{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.85},{opacity:0}],{duration:2600});
+    await wait(1500);if(gone())return;
+    /* 4. the computer leads */
+    led.style.opacity=1;led.style.zIndex=3;turn(led,420,60);
+    const top=main.clientHeight/2;
+    await fly(led,[[0,top,5,1],[.3,60,-1,1.1,.45,.12],[.42,0,-4,1]],560,'ease-out');if(gone())return;
+  }catch{return}
+  main.classList.remove('before');
+  [t,deck,led].forEach(el=>{el.getAnimations({subtree:true}).forEach(a=>a.cancel());el.style.zIndex=el.style.opacity=''});
+}
+function show(d,play=true){
+  dir=DIRS[d]?d:'wall';run++;ripple=null;coloured=false;document.body.dataset.dir=dir;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===dir));
+  $('footer h2').textContent=DIRS[dir][0];$('footer p').textContent=DIRS[dir][1];
+  drawCards();ask();if(play)reveal();
+}
+$('nav').addEventListener('click',e=>{const d=e.target.dataset.go;if(d){history.replaceState(null,'','#'+d);show(d)}});
+$('#reveal').addEventListener('click',()=>show(dir));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+cards.addEventListener('click',e=>{
+  const b=e.target.closest('.hand');if(!b)return;
+  const old=$('.played');if(old){old.classList.remove('played');old.style.setProperty('--x',old.dataset.x);if(old===b)return}
+  b.dataset.x=b.style.getPropertyValue('--x');
+  const from=main.clientHeight-18-b.offsetHeight/2;
+  b.style.setProperty('--to',`${main.clientHeight/2-from}px`);b.style.setProperty('--x',1.5);b.style.setProperty('--r','5deg');b.classList.add('played');
+  setTimeout(()=>{if(b.isConnected)send(spot(b),.5,1.6)},calm.matches?0:300);
+});
+main.addEventListener('pointermove',e=>{const b=main.getBoundingClientRect();light=[e.clientX-b.left,e.clientY-b.top];ask()});
+main.addEventListener('pointerleave',()=>{light=null;ask()});
+const size=new ResizeObserver(ask);size.observe(main);
+show(location.hash.slice(1),false);
+(document.fonts?.ready||Promise.resolve()).then(()=>setTimeout(reveal,350));
+}
+</script>
+</body>
+</html>
