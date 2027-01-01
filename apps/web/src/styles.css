@@ -1,0 +1,190 @@
+:root {
+  color-scheme: light;
+  --paper: #eceded;
+  --card-paper: #fcfcfa;
+  --lead: #2b2a2e;
+  --red: #a92c17;
+  --display: 'Londrina Solid', sans-serif;
+  --sketch: 'Londrina Sketch', 'Londrina Solid', sans-serif;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--lead);
+  font: 500 16px/1.45 'Familjen Grotesk', system-ui, sans-serif;
+  overflow-x: clip;
+}
+#root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100svh;
+  min-height: 420px;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font: 400 26px/1.1 var(--display);
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #1f6fb5;
+  outline-offset: 3px;
+}
+.primary {
+  min-height: 44px;
+  padding: 0 22px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px max(16px, calc(50vw - 620px));
+}
+header h1 {
+  font: 400 44px/1 var(--sketch);
+}
+
+/* Table */
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+}
+.stage > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  margin: calc(var(--card) * -0.7) 0 0 calc(var(--card) * -0.5);
+}
+.card img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.card .shadow,
+.card .layer,
+.card [role='img'],
+.play {
+  position: absolute;
+  inset: 0;
+}
+.shadow {
+  background-size: 100% 100%;
+}
+.flip {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-style: preserve-3d;
+}
+.flip img {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.flip img:first-child {
+  transform: rotateY(180deg);
+}
+.play {
+  width: 100%;
+  padding: 0;
+  transition: transform 0.2s;
+}
+.play[aria-disabled='true'] {
+  cursor: default;
+}
+.play[aria-disabled='false']:hover,
+.play:focus-visible {
+  transform: translateY(-14px);
+}
+
+.tag {
+  position: absolute;
+  margin: 0;
+  padding: 3px 12px;
+  background: var(--card-paper);
+  font-weight: 700;
+  white-space: nowrap;
+  clip-path: polygon(1% 5%, 98% 0, 100% 93%, 0 100%);
+}
+.tag b {
+  font: 400 23px/1 var(--display);
+}
+.theirs {
+  top: 12px;
+  right: max(12px, calc(50% - 560px));
+}
+.mine {
+  bottom: 18px;
+  right: max(12px, calc(50% - 560px));
+}
+.stock {
+  transform: translateX(-50%);
+}
+
+.result {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 26px 40px 30px;
+  background: var(--card-paper);
+  text-align: center;
+  clip-path: polygon(0.5% 2%, 99% 0, 100% 98%, 0 100%);
+}
+.result h2 {
+  font-size: clamp(30px, 6vw, 46px);
+}
+
+@media (max-width: 700px) {
+  .theirs {
+    top: calc(var(--card) * 0.82 + 8px);
+  }
+  .mine {
+    bottom: calc(var(--card) * 1.4 + 30px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play {
+    transition: none;
+  }
+}

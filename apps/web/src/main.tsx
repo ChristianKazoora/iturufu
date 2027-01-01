@@ -1,5 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/familjen-grotesk/latin-500.css'
+import '@fontsource/familjen-grotesk/latin-700.css'
+import '@fontsource/londrina-sketch/latin-400.css'
+import '@fontsource/londrina-solid/latin-400.css'
+import './styles.css'
 import { App } from './App.tsx'
 
 createRoot(document.getElementById('root') as HTMLElement).render(
