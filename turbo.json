@@ -3,6 +3,7 @@
   "globalDependencies": ["tsconfig.base.json", "eslint.config.js"],
   "tasks": {
     "transit": { "dependsOn": ["^transit"] },
+    "dev": { "cache": false, "persistent": true },
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "lint": { "dependsOn": ["transit"] },
     "typecheck": { "dependsOn": ["transit"] },

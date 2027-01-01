@@ -44,7 +44,7 @@ Not in this version **(call)**: chat, clubs, tournaments, accounts with email, n
 
 ## Structure
 ```
-apps/web      Vite + React + Three.js; Worker serves it and forwards /api/*
+apps/web      Vite + React + WebGL2; Worker serves it and forwards /api/*
 apps/api      Hono Worker, reachable only through web
 packages/engine    rules, pure TypeScript, no dependencies
 packages/bot       CPU player, uses engine only
@@ -111,6 +111,13 @@ A script plays the levels against each other. Settings are tuned until each leve
 - **Fallbacks:** reduced motion respected; keyboard play; plain 2D table when WebGL is missing; lower detail on slow phones.
 
 `webGPU_patterns` and `svgPatternTiler` are starting points for pattern work. Final look is agreed through mockups before the table is built.
+
+**Agreed on 2027-01-01, after mockups (`docs/mockups/pencil-table.html`):**
+- Everything is drawn in pencil, with coloured-pencil shading. The table starts as graphite and the trump reveal colours it in.
+- Three patterns: Diamonds (default), Spiral and Zigzag bands, chosen in a settings menu.
+- For the reveal, the top card turns over onto the table and the whole stack is set down on it.
+- Settings and the current solo game are kept in browser storage.
+- The table is one WebGL2 shader, so Three.js is not used.
 
 ## Testing
 - Engine: every trick case, including the old rank bug; full random games always total 120 points and use 36 cards once.
