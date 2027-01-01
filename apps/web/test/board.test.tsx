@@ -133,3 +133,12 @@ test('first lead is random', async () => {
   }
   expect(leaders).toEqual(new Set([0, 1]))
 })
+
+test('a new game shows the trump callout, a resumed one does not', async () => {
+  const fresh = await open(0)
+  expect(fresh.container.querySelector('.callout')).not.toBeNull()
+  fresh.unmount()
+  localStorage.clear()
+  const resumed = await open(0, (match) => playCard(match, 0, match.state.hands[0][0] as Card).match)
+  expect(resumed.container.querySelector('.callout')).toBeNull()
+})

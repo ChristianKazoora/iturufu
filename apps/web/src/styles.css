@@ -157,6 +157,32 @@ header h1 {
   transform: translateX(-50%);
 }
 
+.callout {
+  position: absolute;
+  left: 50%;
+  z-index: 6;
+  margin: 0;
+  padding: 6px 24px 8px;
+  background: var(--card-paper);
+  color: var(--red);
+  font: 400 clamp(32px, 6vw, 56px) / 1 var(--sketch);
+  white-space: nowrap;
+  clip-path: polygon(1% 5%, 98% 0, 100% 93%, 0 100%);
+  transform: translate(-50%, -100%);
+  animation: callout 2.6s both;
+  pointer-events: none;
+}
+@keyframes callout {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  85% {
+    opacity: 1;
+  }
+}
+
 .result {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -186,5 +212,8 @@ header h1 {
 @media (prefers-reduced-motion: reduce) {
   .play {
     transition: none;
+  }
+  .callout {
+    animation: none;
   }
 }

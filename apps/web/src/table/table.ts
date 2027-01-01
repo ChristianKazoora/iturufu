@@ -167,6 +167,8 @@ export function createTable(canvas: HTMLCanvasElement): Table | null {
       request()
     },
     setColoured(on) {
+      // A reveal that is still spreading ends coloured by itself.
+      if (on && ripple?.kind === 'reveal') return
       coloured = on
       ripple = null
       request()

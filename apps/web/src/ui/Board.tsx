@@ -8,6 +8,7 @@ import type { Pattern } from '../storage.ts'
 import { calm } from '../table/motion.ts'
 import { placesFor } from '../table/places.ts'
 import type { Size } from '../table/places.ts'
+import { revealTrump } from '../table/reveal.ts'
 import { createTable } from '../table/table.ts'
 import type { Table } from '../table/table.ts'
 import { PlayingCard } from './PlayingCard.tsx'
@@ -16,6 +17,7 @@ import { FlightsContext, TableCard, TwoSides } from './TableCard.tsx'
 import type { Flights } from './TableCard.tsx'
 
 const STACK_LAYERS = 4
+const CALLOUT_MS = 2600
 const BEFORE_FIRST_MEASURE: Size = { width: 1280, height: 660 }
 
 export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
@@ -52,11 +54,54 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
   useEffect(() => table.current?.setPattern(pattern), [pattern])
   useEffect(() => table.current?.setHome([places.deck.x, places.deck.y]), [places])
 
+  useEffect(() => table.current?.setColoured(!revealing), [revealing])
+
+  const [callout, setCallout] = useState(false)
   useEffect(() => {
+    if (!callout) return
+    const timer = setTimeout(() => setCallout(false), CALLOUT_MS)
+    return () => clearTimeout(timer)
+  }, [callout])
+
+  const latestPlaces = useRef(places)
+  useLayoutEffect(() => {
+    latestPlaces.current = places
+  }, [places])
+  const skip = useRef(() => {})
+  useLayoutEffect(() => {
     if (!revealing) return
-    table.current?.setColoured(true)
-    finishReveal()
-  }, [revealing, finishReveal])
+    const find = (name: string) => stage.current?.querySelector<HTMLElement>(name)
+    const [trumpCard, deck] = [find('.trump'), find('.deck')]
+    if (!trumpCard || !deck) return
+    const control = new AbortController()
+    let current = true
+    skip.current = () => control.abort()
+    const onLand = () => {
+      if (!current) return
+      const { x, y } = latestPlaces.current.deck
+      if (!calm()) table.current?.ripple([x, y], 'reveal')
+      setCallout(true)
+    }
+    void revealTrump(
+      { trump: trumpCard, deck },
+      { places: latestPlaces.current, calm: calm(), skip: control.signal, onLand },
+    ).then(() => {
+      if (current) finishReveal()
+    })
+    const onKey = (event: KeyboardEvent) => {
+      const onControl = (event.target as Element).closest?.('header, dialog')
+      if (event.key !== ' ' || onControl) return
+      event.preventDefault()
+      control.abort()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      current = false
+      control.abort()
+      skip.current = () => {}
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [game.id, revealing, finishReveal])
 
   // The pencil presses a little harder where a card lands.
   const landed = trick?.reply ?? trick?.led
@@ -81,6 +126,7 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
   }
 
   const { cardWidth } = places
+  const stack = revealing ? places.deckAside : places.deck
   const trump = SUIT_NAMES[suitOf(view.trumpCard)]
   const layers = Math.min(STACK_LAYERS, view.stockCount - 1)
   const collecting = trick !== null && trick.winner !== null
@@ -98,6 +144,11 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
         const box = event.currentTarget.getBoundingClientRect()
         table.current?.setLight([event.clientX - box.left, event.clientY - box.top])
       }}
+      onClickCapture={(event) => {
+        if (!revealing) return
+        event.stopPropagation()
+        skip.current()
+      }}
       onPointerLeave={() => table.current?.setLight(null)}
     >
       <canvas ref={canvas} aria-hidden="true" />
@@ -108,7 +159,8 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
               key={i}
               id={`opponent-${i}`}
               pose={places.opponent(i, view.opponentCount)}
-              from={places.deck}
+              from={stack}
+              delay={revealing ? i * 90 + 45 : 0}
               cardWidth={cardWidth}
             >
               <PlayingCard card={null} pattern={pattern} />
@@ -155,7 +207,8 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
               key={card}
               id={card}
               pose={places.hand(i, view.hand.length)}
-              from={card === view.trumpCard ? places.trump : places.deck}
+              from={card === view.trumpCard ? places.trump : stack}
+              delay={revealing ? i * 90 : 0}
               turns={card !== view.trumpCard}
               cardWidth={cardWidth}
             >
@@ -181,10 +234,16 @@ export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
       </p>
       <p
         className="tag stock"
+        hidden={revealing}
         style={{ left: places.deck.x, top: places.deck.y + cardWidth * 0.7 + 14 }}
       >
         {view.stockCount > 0 ? `${view.stockCount} left` : `Trump: ${trump}`}
       </p>
+      {callout && (
+        <p className="callout" style={{ top: places.deck.y - cardWidth * 0.7 - 30 }} aria-hidden="true">
+          Iturufu: {trump}
+        </p>
+      )}
       <p role="status" className="unseen">
         {game.message}
       </p>
