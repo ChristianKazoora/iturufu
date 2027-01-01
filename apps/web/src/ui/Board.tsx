@@ -85,6 +85,7 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
   }, [places])
   const skip = useRef(() => {})
   const deafUntil = useRef(0)
+  const skipped = useRef(false)
   useLayoutEffect(() => {
     if (!revealing) return
     const find = (name: string) => stage.current?.querySelector<HTMLElement>(name)
@@ -168,11 +169,15 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
         table.current?.setLight([event.clientX - box.left, event.clientY - box.top])
       }}
       onClickCapture={(event) => {
-        const echo = performance.now() < deafUntil.current
+        // The browser's click count and the time of the click hold even when a slow
+        // phone gets round to the second click late.
+        if (event.detail < 2) skipped.current = false
+        const echo = skipped.current || event.timeStamp < deafUntil.current
         if (!revealing && !echo) return
         event.stopPropagation()
         if (echo) return
-        deafUntil.current = performance.now() + DOUBLE_CLICK_MS
+        skipped.current = true
+        deafUntil.current = event.timeStamp + DOUBLE_CLICK_MS
         skip.current()
       }}
       onPointerLeave={() => table.current?.setLight(null)}

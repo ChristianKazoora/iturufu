@@ -59,8 +59,16 @@ test('the whole game can be reached by keyboard', async ({ page, browserName }) 
 test('a double click skips the reveal without playing the card under it', async ({ page }) => {
   await startAs(page, 0)
   await expect(hand(page)).toHaveCount(4)
+  // A slow phone: the game is busy for a while between the two clicks.
+  await page.evaluate(() => {
+    const busy = () => {
+      const end = performance.now() + 700
+      while (performance.now() < end);
+    }
+    window.addEventListener('click', () => setTimeout(busy, 50), { capture: true, once: true })
+  })
   await hand(page).first().dblclick({ force: true, delay: 60 })
-  await expect(page.locator('.callout')).toBeVisible({ timeout: 1500 })
+  await expect(page.locator('.callout')).toBeVisible()
   await expect(playable(page)).toHaveCount(4)
   await page.waitForTimeout(600)
   expect((await saved(page)).moves).toEqual([])
