@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  // More at once only queue for the one shader compiler macOS has.
+  workers: 2,
   timeout: process.env.CI ? 90_000 : 30_000,
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,

@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:browser": "vite build && playwright test"
+    "test:browser": "vite build && playwright test",
+    "release": "wrangler deploy"
   },
   "dependencies": {
     "@fontsource/familjen-grotesk": "^6.0.2",
