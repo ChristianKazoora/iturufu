@@ -18,34 +18,50 @@ import type { Flights } from './TableCard.tsx'
 
 const STACK_LAYERS = 4
 const CALLOUT_MS = 2600
-const BEFORE_FIRST_MEASURE: Size = { width: 1280, height: 660 }
+/** Used only where there is no layout, as in the unit tests. */
+const NO_LAYOUT: Size = { width: 1280, height: 660 }
 
-export function Board({ game, pattern }: { game: Game; pattern: Pattern }) {
-  const { view, trick, revealing, canPlay, finishReveal } = game
-  const stage = useRef<HTMLElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const table = useRef<Table | null>(null)
-  const [size, setSize] = useState(BEFORE_FIRST_MEASURE)
-  const places = useMemo(() => placesFor(size), [size])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new game starts with no flights
-  const flights = useMemo<Flights>(() => new Map(), [game.id])
+interface Props {
+  game: Game
+  pattern: Pattern
+}
 
+/** Measures the space first: cards dealt to a guessed size would fly to the wrong places. */
+export function Board(props: Props) {
+  const frame = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<Size | null>(null)
   useLayoutEffect(() => {
-    const element = stage.current as HTMLElement
+    const element = frame.current as HTMLDivElement
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = element
-      if (width && height) {
-        setSize((old) => (old.width === width && old.height === height ? old : { width, height }))
-      }
+      const next = width && height ? { width, height } : NO_LAYOUT
+      setSize((old) => (old?.width === next.width && old.height === next.height ? old : next))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+  return (
+    <div ref={frame} className="frame">
+      {size && <TableTop {...props} size={size} />}
+    </div>
+  )
+}
+
+function TableTop({ game, pattern, size }: Props & { size: Size }) {
+  const { view, trick, revealing, canPlay, finishReveal } = game
+  const stage = useRef<HTMLElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const table = useRef<Table | null>(null)
+  const places = useMemo(() => placesFor(size), [size])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new game starts with no flights
+  const flights = useMemo<Flights>(() => new Map(), [game.id])
 
   useEffect(() => {
-    table.current = createTable(canvas.current as HTMLCanvasElement)
+    const element = canvas.current as HTMLCanvasElement
+    table.current = createTable(element)
+    element.hidden = table.current === null
     return () => {
       table.current?.destroy()
       table.current = null

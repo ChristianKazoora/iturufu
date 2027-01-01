@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vite build && playwright test"
   },
   "dependencies": {
     "@fontsource/familjen-grotesk": "^6.0.2",

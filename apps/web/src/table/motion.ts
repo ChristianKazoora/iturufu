@@ -67,13 +67,32 @@ export function fly(
   ).finished
 }
 
-/** Turns a card from its back to its face. */
+/**
+ * Turns a card from its back to its face. The sides are swapped by hand when the card is
+ * edge-on: Safari ignores `backface-visibility` here and shows the face in mirror writing.
+ */
 export function turnOver(card: HTMLElement, { duration, delay = 0 }: FlightOptions): void {
-  card.querySelector('.flip')?.animate(
+  const flip = card.querySelector('.flip')
+  if (!flip) return
+  const timing: KeyframeAnimationOptions = {
+    duration, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards',
+  }
+  const turnedBy = (degrees: number) => `perspective(700px) rotateY(${degrees}deg)`
+  flip.animate(
     [
-      { transform: 'perspective(700px) rotateY(-180deg)' },
-      { transform: 'perspective(700px) rotateY(0deg)' },
+      { transform: turnedBy(-180), offset: 0 },
+      { transform: turnedBy(-90), offset: 0.5 },
+      { transform: turnedBy(0), offset: 1 },
     ],
-    { duration, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' },
+    timing,
   )
+  const swap = (before: number, after: number) => [
+    { opacity: before, offset: 0 },
+    { opacity: before, offset: 0.5 },
+    { opacity: after, offset: 0.5 },
+    { opacity: after, offset: 1 },
+  ]
+  const [back, face] = flip.children
+  back?.animate(swap(1, 0), timing)
+  face?.animate(swap(0, 1), timing)
 }

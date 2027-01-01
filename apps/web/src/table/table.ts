@@ -57,7 +57,12 @@ function build(gl: WebGL2RenderingContext): Locations | null {
 
 /** Returns null when the browser cannot draw it; the page then shows a plain floor. */
 export function createTable(canvas: HTMLCanvasElement): Table | null {
-  const context = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
+  const context = canvas.getContext('webgl2', {
+    antialias: false,
+    powerPreference: 'low-power',
+    // Without a graphics chip each frame takes seconds and the game freezes.
+    failIfMajorPerformanceCaveat: true,
+  })
   if (!context) return null
   const gl = context
   const built = build(gl)

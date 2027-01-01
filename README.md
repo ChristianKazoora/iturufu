@@ -2,7 +2,9 @@
 
 A two-player Rwandan trick-taking card game, also known as *amaturufu*. The name means "trump card".
 
-**Status:** the rules and the computer player are done. The playable table comes next.
+![The table: diamonds in black, white and red pencil around an open red floor](docs/table.webp)
+
+**Status:** you can play a full game against the computer. Friend links come next.
 
 ## Rules
 
@@ -27,12 +29,22 @@ Once the deck is empty, a player who remembers every card knows your hand, so th
 
 There are ten levels. They differ in how many hands they imagine, how far they look ahead, how well they remember played cards, and how often they slip. The levels play each other thousands of times to check that each one beats the one below.
 
+## The table
+
+Nothing on the table is a picture file. Cards are drawn stroke by stroke when first needed, then reused. The pattern behind them is one shader: numbered bands, filled with pencil strokes that catch on paper grain, and hatched on the side away from the light. The reveal of the trump lays the colour down.
+
+- Diamonds, Spiral and Zigzag bands can be chosen in the settings.
+- The game and settings are kept in the browser. A saved game is the deck and the moves, replayed through the rules, so a damaged save cannot make an impossible game.
+- It follows the reduced-motion setting, plays by keyboard, lowers its detail on slow devices, and shows a plain floor where WebGL2 is missing or has no graphics chip.
+- First load: 85 kB gzipped plus 154 kB of fonts. On my Mac the cards are dealt about 0.6 s after opening, and the first card can be played after the 4 s reveal, or sooner if you skip it with a click.
+
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `packages/engine` | Rules, with no dependencies |
 | `packages/bot` | Computer player and its ratings |
+| `apps/web` | The game: React, one WebGL2 shader, cards drawn on canvas |
 | `apps/api` | Cloudflare Worker (Hono) |
 
 ## Commands
@@ -41,7 +53,10 @@ Needs Node 26 and pnpm 11.
 
 ```sh
 pnpm install
+pnpm dev             # play at http://localhost:5173
 pnpm test
+pnpm --filter @iturufu/web exec playwright install chromium webkit   # once
+pnpm --filter @iturufu/web test:browser                             # full games in real browsers
 pnpm typecheck
 pnpm lint
 pnpm --filter @iturufu/bot tune --pairs 200   # play the levels against each other
