@@ -18,6 +18,8 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // The full browser can use the graphics chip; the default headless build cannot.
         channel: 'chromium',
+        // CI has no graphics chip. This lets the shader be built there in software.
+        launchOptions: { args: ['--enable-unsafe-swiftshader'] },
       },
     },
     { name: 'webkit', use: devices['Desktop Safari'] },

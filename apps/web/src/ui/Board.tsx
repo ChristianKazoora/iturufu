@@ -18,6 +18,8 @@ import type { Flights } from './TableCard.tsx'
 
 const STACK_LAYERS = 4
 const CALLOUT_MS = 2600
+/** The second half of a double click must not do a second thing. */
+const DOUBLE_CLICK_MS = 400
 /** Used only where there is no layout, as in the unit tests. */
 const NO_LAYOUT: Size = { width: 1280, height: 660 }
 
@@ -59,9 +61,7 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
   const flights = useMemo<Flights>(() => new Map(), [game.id])
 
   useEffect(() => {
-    const element = canvas.current as HTMLCanvasElement
-    table.current = createTable(element)
-    element.hidden = table.current === null
+    table.current = createTable(canvas.current as HTMLCanvasElement)
     return () => {
       table.current?.destroy()
       table.current = null
@@ -84,6 +84,7 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
     latestPlaces.current = places
   }, [places])
   const skip = useRef(() => {})
+  const deafUntil = useRef(0)
   useLayoutEffect(() => {
     if (!revealing) return
     const find = (name: string) => stage.current?.querySelector<HTMLElement>(name)
@@ -141,6 +142,12 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
     game.play(card)
   }
 
+  const playAgain = () => {
+    deafUntil.current = performance.now() + DOUBLE_CLICK_MS
+    focusNext.current = 0
+    game.newGame()
+  }
+
   const { cardWidth } = places
   const stack = revealing ? places.deckAside : places.deck
   const trump = SUIT_NAMES[suitOf(view.trumpCard)]
@@ -161,8 +168,11 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
         table.current?.setLight([event.clientX - box.left, event.clientY - box.top])
       }}
       onClickCapture={(event) => {
-        if (!revealing) return
+        const echo = performance.now() < deafUntil.current
+        if (!revealing && !echo) return
         event.stopPropagation()
+        if (echo) return
+        deafUntil.current = performance.now() + DOUBLE_CLICK_MS
         skip.current()
       }}
       onPointerLeave={() => table.current?.setLight(null)}
@@ -175,6 +185,7 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
               key={i}
               id={`opponent-${i}`}
               pose={places.opponent(i, view.opponentCount)}
+              forget
               from={stack}
               delay={revealing ? i * 90 + 45 : 0}
               cardWidth={cardWidth}
@@ -263,7 +274,7 @@ function TableTop({ game, pattern, size }: Props & { size: Size }) {
       <p role="status" className="unseen">
         {game.message}
       </p>
-      {game.result && <Result result={game.result} onPlayAgain={game.newGame} />}
+      {game.result && <Result result={game.result} onPlayAgain={playAgain} />}
     </main>
   )
 }

@@ -1,4 +1,4 @@
-import { expect, hand, names, playable, result, saved, test } from './table.ts'
+import { expect, hand, names, playable, result, saved, skipReveal, startAs, test } from './table.ts'
 
 test('a full game to a result, then another', async ({ page }) => {
   test.setTimeout(240_000)
@@ -21,7 +21,7 @@ test('a full game to a result, then another', async ({ page }) => {
 
 test('a reload in mid-game keeps the hand, scores and pattern', async ({ page }) => {
   await page.goto('/')
-  await page.locator('.stage').click()
+  await skipReveal(page)
   for (const moves of [2, 4]) {
     await playable(page).first().click()
     await expect.poll(async () => (await saved(page)).moves.length).toBeGreaterThanOrEqual(moves - 1)
@@ -56,9 +56,38 @@ test('the whole game can be reached by keyboard', async ({ page, browserName }) 
   await expect.poll(async () => (await saved(page)).moves.length).toBeGreaterThan(before)
 })
 
-test('a click skips the reveal without playing the card under it', async ({ page }) => {
-  await page.goto('/')
-  await hand(page).first().click({ force: true })
-  await expect(page.locator('.callout')).toBeVisible({ timeout: 700 })
+test('a double click skips the reveal without playing the card under it', async ({ page }) => {
+  await startAs(page, 0)
   await expect(hand(page)).toHaveCount(4)
+  await hand(page).first().dblclick({ force: true, delay: 60 })
+  await expect(page.locator('.callout')).toBeVisible({ timeout: 1500 })
+  await expect(playable(page)).toHaveCount(4)
+  await page.waitForTimeout(600)
+  expect((await saved(page)).moves).toEqual([])
+  await playable(page).first().click()
+  expect((await saved(page)).moves).toHaveLength(1)
+})
+
+test('both new cards fly from the stack after a trick', async ({ page }) => {
+  await startAs(page, 0)
+  await skipReveal(page)
+  await expect(playable(page)).toHaveCount(4)
+  // Listens for the flight itself: looking once a frame can miss it on a busy machine.
+  await page.evaluate(() => {
+    const original = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      if (this.matches('[aria-hidden=true] > .card:nth-child(4)')) document.body.dataset.flew = 'true'
+      return original.apply(this, args)
+    }
+  })
+  await playable(page).first().click()
+  await expect(page.locator('body')).toHaveAttribute('data-flew', 'true')
+})
+
+test('focus goes back to Settings after starting a new game there', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).press('Enter')
+  await page.getByRole('button', { name: 'New game' }).press('Enter')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
 })

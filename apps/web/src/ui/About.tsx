@@ -55,8 +55,8 @@ export function About({ onClose }: { onClose(): void }) {
         The table and cards are inspired by{' '}
         <a href="https://en.wikipedia.org/wiki/Imigongo">Imigongo</a>, a Rwandan art traditionally
         made by women. Ridges of cow dung and ash are shaped into spirals, diamonds and zigzags, then
-        painted, often in black, white and red. Tradition credits it to Prince Kakira of Gisaka, in
-        the east of the country. It was nearly lost in the 1994 genocide against the Tutsi, and
+        painted, often in black, white and red. Legend credits it to Prince Kakira of Gisaka, in the
+        east of the country. It was nearly lost in the 1994 genocide against the Tutsi, and
         women’s cooperatives such as{' '}
         <a href="https://www.atlasobscura.com/places/kakira-imigongo-cooperative">Kakira</a> brought
         it back.

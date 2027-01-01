@@ -16,9 +16,10 @@ interface Props {
 
 export function Menu({ settings, game, onChange, onClose }: Props) {
   const [asking, setAsking] = useState(false)
-  const startNew = () => {
+  const startNew = (button: HTMLElement) => {
     game.newGame()
-    onClose()
+    // Closing the dialog itself is what gives focus back to the Settings button.
+    button.closest('dialog')?.close()
   }
   const underWay = game.started && !game.result
   return (
@@ -67,7 +68,7 @@ export function Menu({ settings, game, onChange, onClose }: Props) {
       {asking ? (
         <div className="ask" role="group" aria-label="Leave this game?">
           <p>Leave this game? It will not be finished.</p>
-          <button type="button" className="primary" onClick={startNew}>
+          <button type="button" className="primary" onClick={(event) => startNew(event.currentTarget)}>
             Leave this game
           </button>
           <button type="button" className="quiet" autoFocus onClick={() => setAsking(false)}>
@@ -78,7 +79,7 @@ export function Menu({ settings, game, onChange, onClose }: Props) {
         <button
           type="button"
           className="primary"
-          onClick={() => (underWay ? setAsking(true) : startNew())}
+          onClick={(event) => (underWay ? setAsking(true) : startNew(event.currentTarget))}
         >
           New game
         </button>

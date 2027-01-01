@@ -1,5 +1,6 @@
 const STEPS = [2, 1.5, 1, 0.75]
-const SLOW_FRAME_MS = 24
+/** Above 33 ms, because phones saving power draw 30 frames a second on purpose. */
+const SLOW_FRAME_MS = 40
 export const FRAMES_NEEDED = 30
 
 /** Pixels drawn per CSS pixel, lowered a step when half the frames were slow. */

@@ -25,6 +25,8 @@ interface Props {
   delay?: number
   /** Fades on the way, for a trick being taken. */
   leaving?: boolean
+  /** For places rather than cards: whoever takes this place next is a different card. */
+  forget?: boolean
   className?: string
   children: ReactNode
 }
@@ -32,7 +34,7 @@ interface Props {
 const samePlace = (a: Pose, b: Pose) => a.x === b.x && a.y === b.y && a.r === b.r
 
 export function TableCard(props: Props) {
-  const { id, pose, cardWidth, from, turns, delay = 0, leaving, className = '', children } = props
+  const { id, pose, cardWidth, from, turns, delay = 0, leaving, forget, className = '', children } = props
   const flights = useContext(FlightsContext)
   const inner = useRef<HTMLDivElement>(null)
 
@@ -55,6 +57,10 @@ export function TableCard(props: Props) {
     void fly(element, steps, { duration, delay, easing, fill: 'backwards' })
     if (turns && !last) turnOver(element, { duration, delay })
   }, [flights, id, pose, cardWidth, from, turns, delay, leaving])
+
+  useLayoutEffect(() => {
+    if (forget) return () => void flights.delete(id)
+  }, [flights, id, forget])
 
   return (
     <div

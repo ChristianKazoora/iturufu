@@ -1,10 +1,11 @@
-import { drawnShare, expect, hand, playable, saved, test } from './table.ts'
+import { FRAGMENT, VERTEX } from '../src/table/shader.ts'
+import { drawnShare, expect, hand, playable, saved, skipReveal, test } from './table.ts'
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true })
   test('fits the screen and every card can be tapped', async ({ page }) => {
     await page.goto('/')
-    await page.locator('.stage').tap()
+    await skipReveal(page)
     await expect(playable(page)).toHaveCount(4)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     for (const card of await hand(page).all()) {
@@ -51,7 +52,7 @@ test('without WebGL a plain floor shows and the game plays', async ({ page }) =>
     } as never
   })
   await page.goto('/')
-  await page.locator('.stage').click()
+  await skipReveal(page)
   await playable(page).first().click()
   await expect.poll(async () => (await saved(page)).moves.length).toBeGreaterThan(0)
   expect(await drawnShare(page)).toBeGreaterThan(0.2)
@@ -59,9 +60,15 @@ test('without WebGL a plain floor shows and the game plays', async ({ page }) =>
 
 test('the table comes back after the browser drops it', async ({ page }) => {
   await page.goto('/')
-  await page.locator('.stage').click()
-  const plain = await page.locator('.stage > canvas').isHidden()
-  test.skip(plain, 'no graphics chip here, so there is no drawn table to lose')
+  await skipReveal(page)
+  // Asks the browser, not the game: a table that fails to draw must not skip its own test.
+  const capable = await page.evaluate(
+    () =>
+      new OffscreenCanvas(1, 1).getContext('webgl2', { failIfMajorPerformanceCaveat: true }) !== null,
+  )
+  test.skip(!capable, 'no graphics chip here, so there is no drawn table to lose')
+  const canvas = page.locator('.stage > canvas')
+  await expect(canvas).toBeVisible()
   await expect.poll(() => drawnShare(page)).toBeGreaterThan(0.3)
   const drop = (method: 'loseContext' | 'restoreContext') =>
     page.evaluate((name) => {
@@ -71,9 +78,35 @@ test('the table comes back after the browser drops it', async ({ page }) => {
       store.lose?.[name]()
     }, method)
   await drop('loseContext')
-  await expect.poll(() => drawnShare(page)).toBeLessThan(0.1)
+  await expect(canvas).toBeHidden()
+  expect(await drawnShare(page)).toBeGreaterThan(0.2)
   await drop('restoreContext')
+  await expect(canvas).toBeVisible()
   await expect.poll(() => drawnShare(page)).toBeGreaterThan(0.3)
+})
+
+/** Runs on machines without a graphics chip too, so a broken shader cannot hide behind the plain floor. */
+test('the table shader builds', async ({ page, browserName }) => {
+  await page.goto('/')
+  const log = await page.evaluate(
+    ([vertex, fragment]) => {
+      const gl = new OffscreenCanvas(1, 1).getContext('webgl2')
+      if (!gl) return 'no WebGL2'
+      const program = gl.createProgram()
+      const logs = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+        const shader = gl.createShader(type as number) as WebGLShader
+        gl.shaderSource(shader, source as string)
+        gl.compileShader(shader)
+        gl.attachShader(program, shader)
+        return gl.getShaderInfoLog(shader)
+      })
+      gl.linkProgram(program)
+      return gl.getProgramParameter(program, gl.LINK_STATUS) ? 'built' : logs.join()
+    },
+    [VERTEX, FRAGMENT] as const,
+  )
+  test.skip(browserName === 'webkit' && log === 'no WebGL2', 'this WebKit build has no WebGL2')
+  expect(log).toBe('built')
 })
 
 test('blocked storage: the game still plays', async ({ page }) => {
@@ -85,7 +118,7 @@ test('blocked storage: the game still plays', async ({ page }) => {
     })
   })
   await page.goto('/')
-  await page.locator('.stage').click()
+  await skipReveal(page)
   const before = await hand(page).count()
   await playable(page).first().click()
   await expect(hand(page)).toHaveCount(before - 1)

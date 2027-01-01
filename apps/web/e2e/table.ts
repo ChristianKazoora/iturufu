@@ -2,6 +2,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test as base, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { secureRng } from '@iturufu/engine'
+import type { Seat } from '@iturufu/engine'
+import { newMatch, toSaved } from '../src/game/match.ts'
 
 const DIST = join(import.meta.dirname, '../dist')
 
@@ -37,6 +40,21 @@ export { expect }
 export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button')
 export const playable = (page: Page) => page.locator('.play[aria-disabled=false]')
 export const result = (page: Page) => page.getByRole('region', { name: 'Result' })
+
+/** Opens a new game in which this seat leads. */
+export async function startAs(page: Page, leader: Seat) {
+  const match = JSON.stringify(toSaved(newMatch(4, leader, secureRng)))
+  await page.addInitScript((text) => {
+    localStorage.setItem('iturufu.match', text)
+  }, match)
+  await page.goto('/')
+}
+
+/** Skips the trump reveal, then waits until the game no longer takes a click for a double click. */
+export async function skipReveal(page: Page) {
+  await page.locator('.stage').click()
+  await page.waitForTimeout(500)
+}
 
 interface Saved {
   moves: string[]

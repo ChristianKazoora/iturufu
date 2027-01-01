@@ -3,7 +3,7 @@ import type { Level } from '@iturufu/bot'
 import { isOver, secureRng, viewFor, winner } from '@iturufu/engine'
 import type { Card, PlayerView, Seat } from '@iturufu/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { playMessage, trumpMessage } from '../copy.ts'
+import { playMessage, resultText, trumpMessage } from '../copy.ts'
 import { loadMatch, saveMatch } from '../storage.ts'
 import { COMPUTER, HUMAN, framesFor, restingFrame } from './frames.ts'
 import type { Frame, Trick } from './frames.ts'
@@ -33,6 +33,8 @@ export interface Game {
   finishReveal(): void
   play(card: Card): void
   newGame(): void
+  /** Counts for this game if nobody has played yet, otherwise for the next one. */
+  setLevel(level: Level): void
 }
 
 interface Model {
@@ -43,12 +45,16 @@ interface Model {
   message: string
 }
 
+/** Screen readers skip text that is there from the start, so a new game names its trump later. */
 const open = (match: Match): Model => ({
   match,
   frames: [],
   revealing: match.moves.length === 0,
-  message: trumpMessage(match.state.trumpCard),
+  message: match.moves.length === 0 ? '' : trumpMessage(match.state.trumpCard),
 })
+
+const resultOf = ({ state }: Match): GameResult | null =>
+  isOver(state) ? { scores: state.scores, winner: winner(state) } : null
 
 const firstMatch = (level: Level): Match =>
   loadMatch() ?? newMatch(level, secureRng() < 0.5 ? HUMAN : COMPUTER, secureRng)
@@ -69,11 +75,12 @@ export function useMatch({ level }: { level: Level }): Game {
       if (now.revealing || now.frames.length > 0) return
       const { match, result } = playCard(now.match, seat, card)
       if (!result.ok) return
+      const ending = resultOf(match)
       update({
         ...now,
         match,
         frames: framesFor(now.match.state, result),
-        message: playMessage(result.events),
+        message: playMessage(result.events) + (ending ? ` ${resultText(ending)}.` : ''),
       })
     },
     [update],
@@ -106,13 +113,23 @@ export function useMatch({ level }: { level: Level }): Game {
   }, [settled, over, state, match.level, commit])
 
   const finishReveal = useCallback(() => {
-    if (latest.current.revealing) update({ ...latest.current, revealing: false })
+    const now = latest.current
+    if (!now.revealing) return
+    update({ ...now, revealing: false, message: trumpMessage(now.match.state.trumpCard) })
   }, [update])
   const play = useCallback((card: Card) => commit(HUMAN, card), [commit])
   const newGame = useCallback(() => {
     const leader = latest.current.match.leader === HUMAN ? COMPUTER : HUMAN
     update(open(newMatch(level, leader, secureRng)))
   }, [level, update])
+
+  const setLevel = useCallback(
+    (next: Level) => {
+      const now = latest.current
+      if (now.match.moves.length === 0) update({ ...now, match: { ...now.match, level: next } })
+    },
+    [update],
+  )
 
   const shown = frames[0] ?? restingFrame(state)
   return {
@@ -123,10 +140,11 @@ export function useMatch({ level }: { level: Level }): Game {
     trick: shown.trick,
     revealing,
     canPlay: settled && !over && state.toPlay === HUMAN,
-    result: settled && over ? { scores: state.scores, winner: winner(state) } : null,
+    result: settled ? resultOf(match) : null,
     message,
     finishReveal,
     play,
     newGame,
+    setLevel,
   }
 }

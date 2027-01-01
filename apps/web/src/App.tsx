@@ -13,6 +13,7 @@ export function App() {
   const change = (next: Settings) => {
     setSettings(next)
     saveSettings(next)
+    if (next.level !== settings.level) game.setLevel(next.level)
   }
   const close = () => setSheet(null)
   return (

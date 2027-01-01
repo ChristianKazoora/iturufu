@@ -116,8 +116,12 @@ test('a whole game ends with a result, and the next game swaps the leader', asyn
   expect(isOver(match.state)).toBe(true)
   const again = screen.getByRole('button', { name: 'Play again' })
   expect(document.activeElement).toBe(again)
+  const { scores } = match.state
+  const ending = scores[0] === scores[1] ? 'Tie' : scores[0] > scores[1] ? 'You win' : 'Computer wins'
+  expect(screen.getByRole('status').textContent).toMatch(new RegExp(`points\\. ${ending}, \\d+`))
   fireEvent.click(again)
   await pass(0)
+  expect(hand()).toContain(document.activeElement)
   expect(loadMatch()?.leader).toBe(0)
   expect(moves()).toBe(0)
   expect(hand()).toHaveLength(4)
@@ -137,6 +141,7 @@ test('first lead is random', async () => {
 test('a new game shows the trump callout, a resumed one does not', async () => {
   const fresh = await open(0)
   expect(fresh.container.querySelector('.callout')).not.toBeNull()
+  expect(screen.getByRole('status').textContent).toMatch(/are trump\.$/)
   fresh.unmount()
   localStorage.clear()
   const resumed = await open(0, (match) => playCard(match, 0, match.state.hands[0][0] as Card).match)

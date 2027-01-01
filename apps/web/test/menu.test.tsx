@@ -67,6 +67,14 @@ test('a level waits for the next game', async () => {
   expect(loadMatch()?.moves).toEqual([])
 })
 
+test('a level chosen before the first card counts for this game', async () => {
+  saveMatch(newMatch(4, 0, seededRng(5)))
+  await openMenu()
+  const before = loadMatch()
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '10' } })
+  expect(loadMatch()).toEqual({ ...before, level: 10 })
+})
+
 test('leaving a started game asks first, and can be called off', async () => {
   const before = startedGame()
   await openMenu()

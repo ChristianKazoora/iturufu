@@ -36,6 +36,7 @@ type Locations = Record<Uniform, WebGLUniformLocation | null>
 
 function build(gl: WebGL2RenderingContext): Locations | null {
   const program = gl.createProgram()
+  const shaders: WebGLShader[] = []
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
     [gl.FRAGMENT_SHADER, FRAGMENT],
@@ -45,9 +46,16 @@ function build(gl: WebGL2RenderingContext): Locations | null {
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
     gl.attachShader(program, shader)
+    shaders.push(shader)
   }
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    if (!gl.isContextLost()) {
+      const logs = shaders.map((shader) => gl.getShaderInfoLog(shader))
+      console.error('The table could not be built.', gl.getProgramInfoLog(program), ...logs)
+    }
+    return null
+  }
   gl.useProgram(program)
   gl.bindVertexArray(gl.createVertexArray())
   return Object.fromEntries(
@@ -55,8 +63,9 @@ function build(gl: WebGL2RenderingContext): Locations | null {
   ) as Locations
 }
 
-/** Returns null when the browser cannot draw it; the page then shows a plain floor. */
+/** Hides the canvas whenever it cannot draw; the page then shows a plain floor. */
 export function createTable(canvas: HTMLCanvasElement): Table | null {
+  canvas.hidden = true
   const context = canvas.getContext('webgl2', {
     antialias: false,
     powerPreference: 'low-power',
@@ -67,6 +76,7 @@ export function createTable(canvas: HTMLCanvasElement): Table | null {
   const gl = context
   const built = build(gl)
   if (!built) return null
+  canvas.hidden = false
 
   let locations = built
   let pattern: Pattern = 'diamonds'
@@ -147,10 +157,15 @@ export function createTable(canvas: HTMLCanvasElement): Table | null {
   }
 
   // Phones drop the context after switching apps.
-  const onLost = (event: Event) => event.preventDefault()
+  const onLost = (event: Event) => {
+    event.preventDefault()
+    canvas.hidden = true
+  }
   const onRestored = () => {
     const rebuilt = build(gl)
-    if (rebuilt) locations = rebuilt
+    if (!rebuilt) return
+    locations = rebuilt
+    canvas.hidden = false
     request()
   }
   canvas.addEventListener('webglcontextlost', onLost)
