@@ -2,6 +2,7 @@ import { suitOf } from '@iturufu/engine'
 import type { Card, GameEvent, Rank, Suit } from '@iturufu/engine'
 import { HUMAN } from './game/frames.ts'
 import type { GameResult } from './game/useMatch.ts'
+import type { Pattern } from './storage.ts'
 
 /** All words the player sees. Kinyarwanda waits for a proofread by a native speaker. */
 export const SUIT_NAMES: Record<Suit, string> = {
@@ -38,4 +39,8 @@ export function resultText({ scores, winner }: GameResult): string {
   const [mine, theirs] = scores
   if (winner === null) return `Tie, ${mine} each`
   return winner === HUMAN ? `You win, ${mine} to ${theirs}` : `Computer wins, ${theirs} to ${mine}`
+}
+
+export const PATTERN_NAMES: Record<Pattern, string> = {
+  diamonds: 'Diamonds', spiral: 'Spiral', zigzag: 'Zigzag bands',
 }

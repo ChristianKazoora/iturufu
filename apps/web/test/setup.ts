@@ -25,3 +25,11 @@ afterEach(() => {
   localStorage.clear()
   vi.useRealTimers()
 })
+
+// jsdom may lack modal dialogs; the browser tests cover focus and Escape.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true
+}
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false
+}
